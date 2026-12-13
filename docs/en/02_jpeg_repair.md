@@ -2,13 +2,13 @@
 
 [Español](<../articulos/02_reparacion_de_jpeg.md>) · **English**
 
-*QuickRevive technical series, article 2.*
+*SDRevive technical series, article 2.*
 
 ## Abstract
 
 A JPEG photo recovered from an SD card often arrives cut off, with its header destroyed
 (an unreadable sector right at the beginning), with gaps of zeros inside the compressed data or
-with garbage in front. QuickRevive treats repair as a problem of **selection among
+with garbage in front. SDRevive treats repair as a problem of **selection among
 candidates**: from the damaged bytes it generates a finite set of complete JPEGs
 (its own rescued header, the header of a reference or donor photo, a generic header with
 deduced dimensions, a scan resynchronized at the RST markers, an embedded preview),
@@ -60,18 +60,18 @@ markers in order, absence of zero or 0xFF padding).
 Article 0 ([state of the art](00_state_of_the_art.md)) reviews 27 projects; here
 only those that deal with JPEG.
 
-| Project | What it does | Relation to QuickRevive |
+| Project | What it does | Relation to SDRevive |
 |---|---|---|
 | KeeeX/jpegfix (MIT) | Looks for the essential blocks, handles missing start and end; excludes the thumbnail when looking for the main scan and returns it if the main one is unusable | Same idea of excluding the thumbnail (`_rescatar_segmentos` starts after the last EOI before the SOS; `_analizar_jpeg` discards a small JPEG contained in a larger one) and of the preview as a fallback |
 | albmac/JPEGVisualRepairTool (GPL-3.0) | **Manual** per-MCU repair: insert/delete MCUs, correct the DC | Not implemented; it is future work (realignment and DC correction). No code is copied (GPL) |
-| parsingdata/jpeg-fragments (Apache-2.0), van der Meer et al., DFRWS EU 2024 | Deterministic detection of the fragmentation point via Huffman lookup errors and syntax rules | QuickRevive does **not** have its own Huffman decoder; it uses Pillow + ffmpeg. It is the natural path to a finer oracle |
-| PhotoRec (GPL-2.0+) | Carving with a per-format validator; for JPEG it decodes up to the first error | Same principle of «validate by decoding»; QuickRevive also repairs the header |
+| parsingdata/jpeg-fragments (Apache-2.0), van der Meer et al., DFRWS EU 2024 | Deterministic detection of the fragmentation point via Huffman lookup errors and syntax rules | SDRevive does **not** have its own Huffman decoder; it uses Pillow + ffmpeg. It is the natural path to a finer oracle |
+| PhotoRec (GPL-2.0+) | Carving with a per-format validator; for JPEG it decodes up to the first error | Same principle of «validate by decoding»; SDRevive also repairs the header |
 | Pal, Sencar and Memon (DFRWS 2008), Sencar and Memon (DFRWS 2009) | Sequential hypothesis testing for the fragmentation point; associating headerless fragments with candidate tables | Our choice among candidate headers is a degenerate case (a single fragment, few headers) |
 | Garfinkel (DFRWS 2007), *bifragment gap carving* | Try gaps between header and footer until the file validates | Not implemented in repair; see article 1 and future work |
 | JPEG-Repair / disktuna guides | Donor header, pseudo-decoder, types of corruption | Basis of the reference/donor technique (`docs/INVESTIGACION.md`, §4.4) |
 
 Main difference: the open tools reviewed are either manual (JVRT) or do not repair the
-header without a donor. QuickRevive tries, in this order, its own pieces, a donor and, only in
+header without a donor. SDRevive tries, in this order, its own pieces, a donor and, only in
 manual repair, generic tables with deduced dimensions.
 
 ## 3. Method
@@ -522,5 +522,5 @@ and even so the reported fraction is 0.9: see §6.3.
    https://people.cs.umass.edu/~liberato/courses/2019-spring-compsci590f/lecture-notes/04-jpeg-recovery
 10. DiskTuna, JPEG corruption types and repair.
     https://www.disktuna.com/jpeg-repair-manual-types-of-jpeg-corruption/
-11. QuickRevive, `docs/INVESTIGACION.md` (§3.2, §4.1-4.6) and
+11. SDRevive, `docs/INVESTIGACION.md` (§3.2, §4.1-4.6) and
     [article 0](00_state_of_the_art.md).

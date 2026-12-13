@@ -1,4 +1,4 @@
-# E4: QuickRevive frente a PhotoRec
+# E4: SDRevive frente a PhotoRec
 
 **Español** · [English](README.en.md)
 
@@ -19,12 +19,12 @@ python e4_photorec.py --photorec C:\ruta\photorec_win.exe --fotos 40 --cluster 3
 
 **Cómo se cuenta.** Una salida es *idéntica* si su contenido empieza con una foto original
 completa. *Distintas* son las salidas que no son ninguna original; entre paréntesis, cuántas de
-ellas QuickRevive dio por buenas (OK). `p` es la probabilidad de que una foto salte a otro sitio
+ellas SDRevive dio por buenas (OK). `p` es la probabilidad de que una foto salte a otro sitio
 del disco entre dos clusters seguidos.
 
 ## Resultados (tarjetas sintéticas, dos semillas sumadas)
 
-| Fotos | Cluster | p | QuickRevive: idénticas | QuickRevive: distintas (OK) | QuickRevive: tiempo | PhotoRec: idénticas | PhotoRec: distintas | PhotoRec: tiempo |
+| Fotos | Cluster | p | SDRevive: idénticas | SDRevive: distintas (OK) | SDRevive: tiempo | PhotoRec: idénticas | PhotoRec: distintas | PhotoRec: tiempo |
 |---|---|---|---|---|---|---|---|---|
 | Con RST | 16 KB | 0 | 100 % | 0 (0) | 2 s | 100 % | 0 | 2 s |
 | Con RST | 16 KB | 0,1 | 100 % | 0 (0) | 5–7 s | 52 % | 0 | 2 s |
@@ -39,8 +39,8 @@ del disco entre dos clusters seguidos.
 | Sin RST | 32 KB | 0,1 | 88 % | 5 (3) | 9–19 s | 45 % | 0 | 2 s |
 | Sin RST | 32 KB | 0,3 | 85 % | 6 (1) | 24–36 s | 22 % | 0 | 2 s |
 
-**Tarjeta real** (Nikon, FAT32 sana, `e4_real.csv`): QuickRevive saca 116 JPEG, todos OK, en
-44 s; PhotoRec saca 621 JPEG en 15 s. Las 116 fotos de QuickRevive están, byte a byte, entre
+**Tarjeta real** (Nikon, FAT32 sana, `e4_real.csv`): SDRevive saca 116 JPEG, todos OK, en
+44 s; PhotoRec saca 621 JPEG en 15 s. Las 116 fotos de SDRevive están, byte a byte, entre
 las de PhotoRec. No se revisó qué son las otras 505; lo más probable es que sean las vistas
 previas que cada foto Nikon lleva dentro, que PhotoRec guarda como archivos aparte.
 
@@ -48,7 +48,7 @@ previas que cada foto Nikon lleva dentro, que PhotoRec guarda como archivos apar
 
 - **Sin fragmentación** (p = 0) las dos sacan el 100 %. PhotoRec es más rápido.
 - **Con fragmentación**, PhotoRec solo saca las fotos que quedaron enteras y seguidas (22–78 %),
-  y lo que saca es siempre la foto buena. QuickRevive reúne los trozos por su contenido: 98–100 %
+  y lo que saca es siempre la foto buena. SDRevive reúne los trozos por su contenido: 98–100 %
   con RST y 82–98 % sin RST.
 - **Fotos mezcladas que salen OK: 5 de 720 fotos.** Todas vienen del tallado contiguo, no
   del reensamblado. Tras la cabecera de una foto venía, seguido, un cluster de otra foto de la

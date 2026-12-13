@@ -1,8 +1,8 @@
-; Instalador de QuickRevive (antes «Recuperador») (Inno Setup 6).
+; Instalador de SDRevive (antes «QuickRevive» y, antes aún, «Recuperador») (Inno Setup 6).
 ;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" empaquetado\instalador.iss
-; Necesita antes build\dist\QuickRevive (PyInstaller). Deja build\QuickRevive-1.0.0-instalador.exe
+; Necesita antes build\dist\SDRevive (PyInstaller). Deja build\SDRevive-1.0.0-instalador.exe
 
-#define Nombre "QuickRevive"
+#define Nombre "SDRevive"
 #define Version "1.0.0"
 
 [Setup]
@@ -14,7 +14,7 @@ VersionInfoDescription=Instalador de {#Nombre}
 VersionInfoCompany={#Nombre}
 AppVerName={#Nombre} {#Version}
 DefaultDirName={autopf}\{#Nombre}
-; antes se llamaba «Recuperador»: la carpeta nueva es la de QuickRevive, no la anterior
+; antes se llamaba «QuickRevive» y «Recuperador»: la carpeta nueva es la de SDRevive, no las anteriores
 UsePreviousAppDir=no
 UsePreviousGroup=no
 DefaultGroupName={#Nombre}
@@ -26,8 +26,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir=..\build
-OutputBaseFilename=QuickRevive-{#Version}-instalador
-SetupIconFile=quickrevive.ico
+OutputBaseFilename=SDRevive-{#Version}-instalador
+SetupIconFile=sdrevive.ico
 UninstallDisplayIcon={app}\{#Nombre}.exe
 Compression=lzma2/ultra64
 SolidCompression=yes
@@ -40,7 +40,7 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
 
 [Files]
-Source: "..\build\dist\QuickRevive\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\dist\SDRevive\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [InstallDelete]
 ; lo que dejó la versión anterior con el nombre «Recuperador» (solo programa y accesos; los
@@ -48,6 +48,10 @@ Source: "..\build\dist\QuickRevive\*"; DestDir: "{app}"; Flags: ignoreversion re
 Type: filesandordirs; Name: "{autopf}\Recuperador"
 Type: filesandordirs; Name: "{autoprograms}\Recuperador"
 Type: files; Name: "{autodesktop}\Recuperador.lnk"
+; y lo de «QuickRevive» (mismo AppId, así que se actualiza en lugar de instalarse dos veces)
+Type: filesandordirs; Name: "{autopf}\QuickRevive"
+Type: filesandordirs; Name: "{autoprograms}\QuickRevive"
+Type: files; Name: "{autodesktop}\QuickRevive.lnk"
 
 [Icons]
 Name: "{group}\{#Nombre}"; Filename: "{app}\{#Nombre}.exe"

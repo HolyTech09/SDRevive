@@ -11,7 +11,7 @@ import sys
 import threading
 from ctypes import wintypes as w
 
-TITULO_VENTANA = "QuickRevive"
+TITULO_VENTANA = "SDRevive"
 MINIMO_SEGUNDOS = 30          # trabajos más cortos no avisan: el usuario sigue mirando
 
 
@@ -109,10 +109,10 @@ def al_terminar(clase: str, evento: dict, segundos: float) -> bool:
     tipo = evento.get("tipo")
     if tipo == "fin":
         titulo = f"{NOMBRES[clase]} terminó"
-        texto = evento.get("resumen") or "Listo. Abre QuickRevive para ver el resultado."
+        texto = evento.get("resumen") or "Listo. Abre SDRevive para ver el resultado."
     elif tipo == "fallo":
         titulo = f"{NOMBRES[clase]} no se pudo terminar"
-        texto = evento.get("mensaje") or "Abre QuickRevive para ver qué pasó."
+        texto = evento.get("mensaje") or "Abre SDRevive para ver qué pasó."
     else:
         return False
     parpadear(hwnd)

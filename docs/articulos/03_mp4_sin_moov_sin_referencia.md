@@ -2,7 +2,7 @@
 
 **Español** · [English](../en/03_mp4_without_moov.md)
 
-**Serie técnica QuickRevive, artículo 3**
+**Serie técnica SDRevive, artículo 3**
 
 ## Resumen
 

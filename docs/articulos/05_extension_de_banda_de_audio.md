@@ -2,7 +2,7 @@
 
 **Español** · [English](../en/05_audio_bandwidth_extension.md)
 
-**Serie técnica QuickRevive, artículo 5**
+**Serie técnica SDRevive, artículo 5**
 
 ## Resumen
 

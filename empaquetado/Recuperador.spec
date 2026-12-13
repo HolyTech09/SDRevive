@@ -1,6 +1,6 @@
 # PyInstaller (carpeta, no un solo .exe: abre al instante y el antivirus no lo frena).
 #   python -m PyInstaller --noconfirm --distpath build/dist --workpath build/obra empaquetado/Recuperador.spec
-# Deja build/dist/QuickRevive/QuickRevive.exe. Antes: npm --prefix interfaz run build
+# Deja build/dist/SDRevive/SDRevive.exe. Antes: npm --prefix interfaz run build
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
 
@@ -24,7 +24,7 @@ a = Analysis(
     noarchive=False,
 )
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="QuickRevive", console=False,
-          icon=str(RAIZ / "empaquetado" / "quickrevive.ico"), version=str(RAIZ / "empaquetado" / "version.txt"),
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="SDRevive", console=False,
+          icon=str(RAIZ / "empaquetado" / "sdrevive.ico"), version=str(RAIZ / "empaquetado" / "version.txt"),
           upx=False, uac_admin=True)   # siempre como administrador (leer tarjetas directo)
-coll = COLLECT(exe, a.binaries, a.datas, name="QuickRevive", upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, name="SDRevive", upx=False)

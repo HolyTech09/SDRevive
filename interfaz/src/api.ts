@@ -140,6 +140,29 @@ function simulada(): Api {
     async empezar(clase, datos) {
       const id = `${clase}-${++n}`;
       vivos.add(id);
+      if (clase === "tarjeta") {
+        (async () => {
+          for (let i = 0; i <= 20 && vivos.has(id); i++) {
+            await espera(100);
+            emitir({ trabajo: id, tipo: "progreso", fraccion: i / 20, texto: datos.accion === "probar" ? `Escribiendo: ${i * 380} de 7386 MB` : "Revisando…", segundos: i * 0.1 });
+          }
+          const valor = datos.accion === "diagnosticar"
+            ? { tam: 7_744_782_336, solo_lectura: false, lectura_mb_s: 18.4, bytes_ilegibles: 65536,
+                sistema_archivos: { tipo: "FAT32", sucio: true, fats_distintas: 3, problemas: [] },
+                consejos: ["El sistema de archivos quedó a medio escribir (la cámara se cortó mientras grababa). «Corregir» lo arregla.",
+                  "Al copiarla hubo 128 sectores que no se pudieron leer: la tarjeta se está estropeando."] }
+            : datos.accion === "probar"
+            ? { tam: 7_744_782_336, capacidad_real: 2_147_483_648, malos: 5338, probados: 7386, estado: "dañada",
+                escritura_mb_s: 6.1, escritura_minima_mb_s: 1.4, lectura_mb_s: 19.2,
+                textos: ["5338 MB de la tarjeta no guardan bien lo que se escribe; a partir de 2.1 GB dejó de aceptar datos. Por eso la cámara se corta al grabar. Lo seguro es cambiarla.",
+                  "Escribe a 1.4 MB/s sostenidos. Es demasiado lenta para grabar video: la cámara se cortará.", "Formateada en FAT32."] }
+            : { texto: "Se corrigieron los errores del sistema de archivos." };
+          if (vivos.has(id)) emitir({ trabajo: id, tipo: "fin", resumen: "", notas: [], segundos: 2, valor });
+          else emitir({ trabajo: id, tipo: "cancelado", resumen: "", notas: [] });
+          vivos.delete(id);
+        })();
+        return { ok: true, trabajo: id };
+      }
       if (clase === "revisar") {
         (async () => {
           for (const [i, r] of ((datos.rutas as string[]) ?? []).entries()) {

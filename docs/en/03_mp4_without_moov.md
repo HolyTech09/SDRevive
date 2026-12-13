@@ -2,7 +2,7 @@
 
 [Español](<../articulos/03_mp4_sin_moov_sin_referencia.md>) · **English**
 
-**QuickRevive technical series, article 3**
+**SDRevive technical series, article 3**
 
 ## Abstract
 

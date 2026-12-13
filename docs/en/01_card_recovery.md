@@ -2,12 +2,12 @@
 
 [Español](../articulos/01_recuperacion_de_tarjetas.md) · **English**
 
-*QuickRevive technical series, article 1. Every claim made here refers to a function in the
+*SDRevive technical series, article 1. Every claim made here refers to a function in the
 repository, a test or a measurement described in section 6.*
 
 ## Abstract
 
-We describe the recovery engine of QuickRevive, a 100 % local Windows desktop application that
+We describe the recovery engine of SDRevive, a 100 % local Windows desktop application that
 rescues photos and videos from SD cards with a damaged index or with unreadable sectors. The
 process has three stages: (1) a copy of the device to an `.img` image, in phases and in the style
 of GNU ddrescue, with a per-interval state map, resumption after a disconnection, and reads with
@@ -388,7 +388,7 @@ corpus from real cards; nor the exact hardware behind the times above.
 On the Nikon card both tools output the same 116 photos, byte for byte (PhotoRec also saves
 505 more JPEGs, which were not inspected; most likely they are the embedded previews). On
 formatted synthetic cards with photos in pieces, PhotoRec only gets the ones that stayed
-contiguous (22–78 %) and QuickRevive reassembles them (82–100 %). **Known limit:** in 5 of 720
+contiguous (22–78 %) and SDRevive reassembles them (82–100 %). **Known limit:** in 5 of 720
 synthetic photos, contiguous carving marked as good (OK) a mix of two photos from the same
 camera: right after the header came a cluster of the other photo and Huffman resynchronises.
 The four detectors tried confuse these mixes with real photos (details in E4).
@@ -513,4 +513,4 @@ The four detectors tried confuse these mixes with real photos (details in E4).
 7. S. Garfinkel, "Carving contiguous and fragmented files with fast object validation", DFRWS 2007 (*bifragment gap carving*).
 8. dvrescue. https://github.com/mipops/dvrescue
 9. Microsoft, *exFAT file system specification*. https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification
-10. QuickRevive, article 0: [state of the art](00_state_of_the_art.md); `docs/DISENO.md` (contract and real case).
+10. SDRevive, article 0: [state of the art](00_state_of_the_art.md); `docs/DISENO.md` (contract and real case).

@@ -5,14 +5,14 @@ For any coding agent working in this repository (Claude Code, Codex, Copilot, Cu
 
 ## What this is
 
-QuickRevive: a Windows desktop app (Python + pywebview, React UI) that rescues photos and
-videos from damaged SD cards, repairs files that do not open, converts them and enhances old
+SDRevive: a Windows desktop app (Python + pywebview, React UI) that rescues photos and
+videos from damaged SD cards, checks and repairs the cards themselves, repairs files that do not open, converts them and enhances old
 video. Overview: [README.en.md](README.en.md). How each part works and how it was measured:
 [docs/en/README.md](docs/en/README.md) (Spanish originals in `docs/articulos/`).
 
 | Path | What |
 |---|---|
-| `recuperador/core/` | Engine: card imaging (`discos`), file systems (`sistema_archivos`), carving and recovery (`recuperacion`, `firmas`), JPEG reassembly (`reensamblar_jpeg`), JPEG/video repair, enhancement |
+| `recuperador/core/` | Engine: card imaging (`discos`), file systems (`sistema_archivos`), carving and recovery (`recuperacion`, `firmas`), JPEG reassembly (`reensamblar_jpeg`), JPEG/video repair, enhancement, card check and repair (`salud_tarjeta`) |
 | `recuperador/servicio/` | Jobs (recover, repair, convert, enhance) with no window code |
 | `recuperador/web/` | pywebview window and the JS bridge (`puente.py`) to the UI |
 | `interfaz/` | React + Vite UI (`npm run build` → `recuperador/web/estatico/`) |
@@ -23,7 +23,10 @@ video. Overview: [README.en.md](README.en.md). How each part works and how it wa
 ## Hard rules
 
 1. **Originals are read-only.** The card, its `.img` copy and the user's files are opened
-   only for reading. Never write to a source.
+   only for reading. Never write to a source. The one exception is
+   `recuperador/core/salud_tarjeta.py` («Cuidar tarjeta»): it writes to a card only after
+   `exigir_copia` confirms a finished `.img` of that same card (or its own seal), only to
+   removable disks, and only after the user confirms in the UI. Keep those three gates.
 2. **No network.** The app never uploads or downloads anything at runtime. Do not add
    telemetry, update checks, model downloads or any network call.
 3. **Never report OK without verifying.** A file is OK only if it fully decodes and nothing

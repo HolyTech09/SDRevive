@@ -1,14 +1,15 @@
-# QuickRevive
+# SDRevive
 
 **Español** · [English](README.en.md)
 
-(Antes se llamaba «Recuperador».)
+(Antes se llamaba «QuickRevive» y, antes aún, «Recuperador».)
 
 Programa de escritorio para Windows que rescata fotos y videos de una tarjeta dañada,
-repara archivos que no abren, los cambia de formato y mejora videos viejos (hasta 4K). Todo se hace en tu computadora:
+repara archivos que no abren, los cambia de formato, mejora videos viejos (hasta 4K) y revisa y repara
+la propia tarjeta o memoria USB. Todo se hace en tu computadora:
 no sube ni descarga nada.
 
-![QuickRevive: sección Mejorar con el visor antes/después](docs/captura_mejorar_web.png)
+![SDRevive: sección Mejorar con el visor antes/después](docs/captura_mejorar_web.png)
 
 ## Documentación
 
@@ -25,12 +26,13 @@ Cómo funciona cada parte y cómo se probó: **[docs/articulos](docs/articulos/R
 | 6 | [Ingeniería de la aplicación](docs/articulos/06_ingenieria_de_la_aplicacion.md) |
 | 7 | [Reunir fotos en trozos](docs/articulos/07_agenda_optimizacion_gurobi.md) |
 | 8 | [Fotos en trozos sin marcas](docs/articulos/08_reensamblado_sin_marcas.md) |
+| 9 | [Cuidar la tarjeta](docs/articulos/09_cuidar_tarjeta.md) |
 
 El diseño general está en [docs/DISENO.md](docs/DISENO.md).
 
 ## Cómo abrirlo
 
-**Con el instalador:** `build\QuickRevive-1.0.0-instalador.exe` lo instala con su acceso
+**Con el instalador:** `build\SDRevive-1.0.0-instalador.exe` lo instala con su acceso
 directo; no hace falta Python. Usa Microsoft Edge WebView2, que ya viene con Windows 10 y 11.
 
 **Desde esta carpeta:**
@@ -47,7 +49,7 @@ convertir no hace falta.
 
 ## Qué hace cada sección
 
-Las cuatro secciones se eligen en la barra de la izquierda. En cada una: lo que trabajas
+Las cinco secciones se eligen en la barra de la izquierda. En cada una: lo que trabajas
 al centro, los ajustes a la derecha (con el botón principal abajo) y el avance en la franja
 inferior. Se pueden arrastrar archivos y carpetas desde el Explorador.
 
@@ -115,9 +117,29 @@ En las tres, cada resultado dice **Completo** (entero y comprobado abriéndolo),
 columna «Tipo» dice si es foto o video (el formato aparece al dejar el ratón encima).
 Mientras trabaja se ve el avance y, cuando ya se puede calcular, cuánto falta más o menos.
 
+
+**Cuidar tarjeta.** Para cuando la cámara dice que no puede grabar en la tarjeta o se corta
+al grabar. *Revisar* solo lee: dice si Windows la ve en solo lectura, si el sistema de archivos
+quedó a medio escribir, si sus dos tablas de archivos no coinciden, cuántos sectores no se
+pudieron leer al copiarla y a qué velocidad lee. Lo demás escribe en la tarjeta, así que solo se
+puede hacer con la copia `.img` de «Recuperar» ya terminada (se comprueba que sea de esa tarjeta)
+y después de confirmar:
+- *Prueba de escritura*: escribe toda la tarjeta (o una muestra) con datos que llevan dentro su
+  posición y los vuelve a leer, como H2testw o F3. Así se ven las tarjetas falsas (dicen medir más
+  de lo que guardan), las zonas que ya no aceptan datos y si escribe lo bastante rápido para
+  grabar video. Al final la deja formateada; si es falsa, solo con la parte que sí guarda.
+- *Corregir errores*: chkdsk sobre sus unidades, sin formatear.
+- *Quitar solo lectura*: el bloqueo de Windows. Si sigue bloqueada, la tarjeta se protegió por
+  dentro al final de su vida y no tiene arreglo.
+- *Formatear bien*: tabla nueva, partición alineada a 4 MiB y FAT32 hasta 32 GB o exFAT si es
+  más grande, como pide la norma SD.
+
+Solo aparecen tarjetas, memorias USB y discos externos; nunca el disco de Windows ni uno interno.
+
 ## Reglas que cumple siempre
 
-- La tarjeta y los archivos originales solo se leen; nunca se modifican.
+- La tarjeta y los archivos originales solo se leen; nunca se modifican. La única excepción es
+  «Cuidar tarjeta», que escribe en la tarjeta solo con su copia `.img` terminada y si tú lo confirmas.
 - Nunca sobrescribe: si el nombre ya existe, guarda con `_1`, `_2`…
 - No dice «Completo» sin haber abierto y comprobado el resultado. Un video reparado al que
   solo hubo que cambiarle unos pocos cuadros sale completo, y se dice cuántos fueron.
@@ -170,13 +192,13 @@ Mientras trabaja se ve el avance y, cuando ya se puede calcular, cuánto falta m
 1. `npm --prefix interfaz install` (una vez) y `npm --prefix interfaz run build`: compila la
    interfaz en `recuperador/web/estatico`.
 2. `python -m PyInstaller --noconfirm --distpath build/dist --workpath build/obra empaquetado/Recuperador.spec`:
-   deja el programa en `build/dist/QuickRevive/` (`QuickRevive.exe` y lo que necesita).
+   deja el programa en `build/dist/SDRevive/` (`SDRevive.exe` y lo que necesita).
 3. Con Inno Setup 6 (instalado en `%LOCALAPPDATA%\Programs\Inno Setup 6`):
    `& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" empaquetado\instalador.iss`
-   deja `build\QuickRevive-1.0.0-instalador.exe` (~92 MB; instala solo para tu usuario, sin pedir
+   deja `build\SDRevive-1.0.0-instalador.exe` (~92 MB; instala solo para tu usuario, sin pedir
    permisos, con acceso en el menú Inicio y, si quieres, en el escritorio; se desinstala desde Windows).
 
-Para comprobar un ejecutable sin abrir la ventana: `QuickRevive.exe --autoprueba informe.json [video]`
+Para comprobar un ejecutable sin abrir la ventana: `SDRevive.exe --autoprueba informe.json [video]`
 escribe si encontró ffmpeg, los modelos, la tarjeta gráfica y la interfaz (y, con un video, hace una
 vista previa con IA).
 
@@ -203,4 +225,4 @@ Captura de la ventana: `docs/captura_mejorar_web.png` (Mejorar, con el visor ant
 
 ## Licencia
 
-El código de QuickRevive se publica con licencia [MIT](LICENSE). Los modelos incluidos conservan sus licencias originales (ver «Créditos de terceros»).
+El código de SDRevive se publica con licencia [MIT](LICENSE). Los modelos incluidos conservan sus licencias originales (ver «Créditos de terceros»).

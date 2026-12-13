@@ -2,11 +2,11 @@
 
 [Español](<../articulos/04_mejora_de_video_y_foto.md>) · **English**
 
-*QuickRevive technical series, article 4.*
+*SDRevive technical series, article 4.*
 
 ## Abstract
 
-QuickRevive upscales old videos and photos (still cameras, digitized DV/VHS camcorder footage,
+SDRevive upscales old videos and photos (still cameras, digitized DV/VHS camcorder footage,
 old phones) to 1080p or 4K, entirely on the user's machine, without network access. It offers three
 paths with very different costs: a **classic** chain of ffmpeg filters (`bwdif` deinterlacing,
 `hqdn3d` noise removal, Lanczos to square pixels with a BT.709 matrix, and `cas` adaptive
@@ -91,7 +91,7 @@ observations of `x_i`: temporal propagation shrinks the part of the kernel that 
 Summary of `docs/en/00_state_of_the_art.md`, section 4 (GitHub data as of
 2026-12-03).
 
-| Project | URL | License | Relation to QuickRevive |
+| Project | URL | License | Relation to SDRevive |
 |---|---|---|---|
 | Real-ESRGAN | https://github.com/xinntao/Real-ESRGAN | BSD-3-Clause | Origin of the `realesr-general-x4v3` model; its `--tile`, `--tile_pad`, `--outscale` options inspire the overlapping tiles and the final fit to size. |
 | RealBasicVSR | https://github.com/ckkelvinchan/RealBasicVSR | Apache-2.0 | Origin of the video AI; its `--max-seq-len` is equivalent to our segments. Unmaintained since 2023-06. |
@@ -101,9 +101,9 @@ Summary of `docs/en/00_state_of_the_art.md`, section 4 (GitHub data as of
 | chaiNNer / spandrel | https://github.com/chaiNNer-org/chaiNNer · https://github.com/chaiNNer-org/spandrel | GPL-3.0 / MIT | Node chains; spandrel separates permissive architectures from non-commercial ones (`spandrel_extra_arches`). |
 | Real-CUGAN | https://github.com/bilibili/ailab | no clear license | Discrete denoise levels; aimed at anime. |
 | API-ReescaladoMejora | https://github.com/davichos2/API-ReescaladoMejora | **no license** | FastAPI + PyTorch prototype with Real-ESRGAN; contributes the idea of a comparative benchmark (PSNR/SSIM, CRF sweep). Nothing can be copied. |
-| RIFE | (via Video2X) | — | Frame interpolation; not implemented in QuickRevive. |
+| RIFE | (via Video2X) | — | Frame interpolation; not implemented in SDRevive. |
 
-Main differences: QuickRevive does not depend on PyTorch, Vulkan or ncnn (it uses onnxruntime with
+Main differences: SDRevive does not depend on PyTorch, Vulkan or ncnn (it uses onnxruntime with
 DirectML, available on any GPU with Direct3D 12), does not write frames to disk, and validates every
 output by decoding it completely. In exchange, it offers a single image model and a single video model, with no
 catalog.
@@ -428,7 +428,7 @@ only quality measure is the texture one from Q3, on a synthetic image.
   pipelines, slider preview). chaiNNer is GPL-3.0. Several community models
   (UltraSharp, Remacri…) are CC BY-NC-SA, non-commercial; spandrel separates them into
   `spandrel_extra_arches`. API-ReescaladoMejora has no license. GFPGAN (`--face_enhance`) has
-  mixed weight licenses. The models QuickRevive uses come from BSD-3 (Real-ESRGAN)
+  mixed weight licenses. The models SDRevive uses come from BSD-3 (Real-ESRGAN)
   and Apache-2.0 (RealBasicVSR) projects; the license of the training data was not reviewed here.
 - **The AI path does not retry with the CPU if the GPU encoder fails.** `mejorar_video`
   passes `_args_salida(..., True)` to `mejorar_ia.mejorar` and there is no second pass as in the classic
@@ -517,5 +517,5 @@ only quality measure is the texture one from Q3, on a synthetic image.
 - ffmpeg filter documentation: `bwdif`, `hqdn3d`, `scale`, `cas`, `idet`
   (https://ffmpeg.org/ffmpeg-filters.html).
 - ONNX Runtime, DirectML provider: https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html
-- QuickRevive: `docs/DISENO.md` (section «Mejorar videos»), `README.md` (section «Mejorar»),
+- SDRevive: `docs/DISENO.md` (section «Mejorar videos»), `README.md` (section «Mejorar»),
   `docs/en/00_state_of_the_art.md` (§4), article 05 (sound).

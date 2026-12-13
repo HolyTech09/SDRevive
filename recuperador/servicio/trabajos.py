@@ -361,3 +361,35 @@ def trabajo_mejorar(ctx: Contexto, rutas: Sequence[Path], salida: Path, opciones
         except Exception as e:
             res = ResultadoArchivo(str(ruta), None, _tipo_de(ruta), FALLO, f"No se pudo mejorar: {e}")
         ctx.resultado(res)
+
+
+def trabajo_tarjeta(ctx: Contexto, accion: str, disco: Disco, copia: Optional[Path] = None,
+                    completa: bool = True) -> dict:
+    """Revisar o reparar una tarjeta (recuperador.core.salud_tarjeta).
+
+    accion: diagnosticar (solo lee) | solo_lectura | corregir | probar | formatear.
+    Todas menos diagnosticar escriben en la tarjeta y exigen la copia completa de ella."""
+    st = _motor("salud_tarjeta")
+    # lo que diga la interfaz no basta: el disco se vuelve a pedir a Windows por su numero
+    # (si entretanto se cambio de tarjeta, no mide lo mismo y no se toca)
+    real = next((d for d in _motor("discos").listar_discos() if d.numero == disco.numero), None)
+    if real is None or real.tam != disco.tam:
+        raise RuntimeError("La tarjeta ya no está conectada (o se cambió por otra). Pulsa «Volver a buscar».")
+    disco = real
+    if accion == "diagnosticar":
+        return st.diagnosticar(disco, copia, progreso=ctx.progreso)
+    ctx.progreso(0.0, "Comprobando que la copia de la tarjeta está completa…")
+    if accion == "solo_lectura":
+        r = st.quitar_solo_lectura(disco, copia)
+    elif accion == "corregir":
+        ctx.progreso(0.2, "Corrigiendo el sistema de archivos (chkdsk)…")
+        r = st.corregir(disco, copia)
+    elif accion == "formatear":
+        ctx.progreso(0.2, "Formateando…")
+        r = st.formatear(disco, copia)
+    elif accion == "probar":
+        r = st.probar_y_dejar_lista(disco, copia, ctx.progreso, ctx.cancel, completa=completa)
+    else:
+        raise ValueError(f"acción desconocida: {accion}")
+    ctx.progreso(1.0, "Listo")
+    return r

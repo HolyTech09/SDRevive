@@ -2,11 +2,11 @@
 
 **Español** · [English](../en/04_video_and_photo_enhancement.md)
 
-*Serie técnica de QuickRevive, artículo 4.*
+*Serie técnica de SDRevive, artículo 4.*
 
 ## Resumen
 
-QuickRevive agranda videos y fotos viejos (cámaras de fotos, videocámaras DV/VHS digitalizadas,
+SDRevive agranda videos y fotos viejos (cámaras de fotos, videocámaras DV/VHS digitalizadas,
 celulares antiguos) hasta 1080p o 4K, todo en el equipo del usuario, sin red. Ofrece tres vías con
 costes muy distintos: una cadena **clásica** de filtros de ffmpeg (desentrelazado `bwdif`,
 eliminación de ruido `hqdn3d`, Lanczos a píxeles cuadrados con matriz BT.709 y nitidez adaptativa
@@ -90,7 +90,7 @@ independientes de `x_i`: la propagación temporal reduce la parte del núcleo qu
 Resumen de `docs/articulos/_investigacion_estado_del_arte.md`, sección 4 (datos de GitHub a
 2026-12-03).
 
-| Proyecto | URL | Licencia | Relación con QuickRevive |
+| Proyecto | URL | Licencia | Relación con SDRevive |
 |---|---|---|---|
 | Real-ESRGAN | https://github.com/xinntao/Real-ESRGAN | BSD-3-Clause | Origen del modelo `realesr-general-x4v3`; sus opciones `--tile`, `--tile_pad`, `--outscale` inspiran las teselas con solape y el ajuste final al tamaño. |
 | RealBasicVSR | https://github.com/ckkelvinchan/RealBasicVSR | Apache-2.0 | Origen de la IA de video; su `--max-seq-len` equivale a nuestros tramos. Sin mantenimiento desde 2023-06. |
@@ -100,9 +100,9 @@ Resumen de `docs/articulos/_investigacion_estado_del_arte.md`, sección 4 (datos
 | chaiNNer / spandrel | https://github.com/chaiNNer-org/chaiNNer · https://github.com/chaiNNer-org/spandrel | GPL-3.0 / MIT | Cadenas de nodos; spandrel separa arquitecturas permisivas de las no comerciales (`spandrel_extra_arches`). |
 | Real-CUGAN | https://github.com/bilibili/ailab | sin licencia clara | Niveles de denoise discretos; orientado a anime. |
 | API-ReescaladoMejora | https://github.com/davichos2/API-ReescaladoMejora | **sin licencia** | Prototipo FastAPI + PyTorch con Real-ESRGAN; aporta la idea de un banco comparativo (PSNR/SSIM, barrido de CRF). No se puede copiar nada. |
-| RIFE | (vía Video2X) | — | Interpolación de cuadros; no está implementado en QuickRevive. |
+| RIFE | (vía Video2X) | — | Interpolación de cuadros; no está implementado en SDRevive. |
 
-Diferencias principales: QuickRevive no depende de PyTorch, Vulkan ni ncnn (usa onnxruntime con
+Diferencias principales: SDRevive no depende de PyTorch, Vulkan ni ncnn (usa onnxruntime con
 DirectML, presente en cualquier GPU con Direct3D 12), no escribe cuadros a disco, y valida cada
 salida decodificándola entera. A cambio, ofrece un solo modelo de imagen y uno de video, sin
 catálogo.
@@ -427,7 +427,7 @@ el tiempo sin GPU (el README dice «varias veces más», sin cifra).
   streaming, vista previa con deslizador). chaiNNer es GPL-3.0. Varios modelos comunitarios
   (UltraSharp, Remacri…) son CC BY-NC-SA, no comerciales; spandrel los separa en
   `spandrel_extra_arches`. API-ReescaladoMejora no tiene licencia. GFPGAN (`--face_enhance`) tiene
-  licencias de pesos mixtas. Los modelos que usa QuickRevive vienen de proyectos BSD-3 (Real-ESRGAN)
+  licencias de pesos mixtas. Los modelos que usa SDRevive vienen de proyectos BSD-3 (Real-ESRGAN)
   y Apache-2.0 (RealBasicVSR); la licencia de los datos de entrenamiento no se revisó aquí.
 - **La vía IA no reintenta con el procesador si el codificador por GPU falla.** `mejorar_video`
   pasa `_args_salida(..., True)` a `mejorar_ia.mejorar` y no hay segunda pasada como en la vía
@@ -516,5 +516,5 @@ el tiempo sin GPU (el README dice «varias veces más», sin cifra).
 - Documentación de filtros de ffmpeg: `bwdif`, `hqdn3d`, `scale`, `cas`, `idet`
   (https://ffmpeg.org/ffmpeg-filters.html).
 - ONNX Runtime, proveedor DirectML: https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html
-- QuickRevive: `docs/DISENO.md` (sección «Mejorar videos»), `README.md` (sección «Mejorar»),
+- SDRevive: `docs/DISENO.md` (sección «Mejorar videos»), `README.md` (sección «Mejorar»),
   `docs/articulos/_investigacion_estado_del_arte.md` (§4), artículo 05 (sonido).

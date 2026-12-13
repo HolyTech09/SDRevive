@@ -105,7 +105,7 @@ def reconstruir(t: Tarjeta, camino: list[int]) -> bytes:
 
 
 def carving_contiguo(t: Tarjeta) -> list[list[int]]:
-    """Lo que hace hoy un carver (y QuickRevive sin índice): desde la cabecera, clusters
+    """Lo que hace hoy un carver (y SDRevive sin índice): desde la cabecera, clusters
     seguidos hasta el fin de imagen."""
     caminos = []
     for h in t.cabeceras:

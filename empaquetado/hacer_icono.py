@@ -1,6 +1,6 @@
-"""Dibuja el icono de QuickRevive: un cuadro de película con un latido (el video vuelve a la vida),
-en la paleta coral de la app. Deja empaquetado/quickrevive.ico (16-256 px), quickrevive.png y
-una copia para la interfaz (interfaz/public/quickrevive.png).
+"""Dibuja el icono de SDRevive: un cuadro de película con un latido (el video vuelve a la vida),
+en la paleta coral de la app. Deja empaquetado/sdrevive.ico (16-256 px), sdrevive.png y
+una copia para la interfaz (interfaz/public/sdrevive.png).
 
     python empaquetado/hacer_icono.py
 """
@@ -46,8 +46,8 @@ def dibujar(t: int) -> Image.Image:
 if __name__ == "__main__":
     tam = [16, 20, 24, 32, 40, 48, 64, 128, 256]
     grande = dibujar(256)
-    grande.save(AQUI / "quickrevive.ico", sizes=[(t, t) for t in tam],
+    grande.save(AQUI / "sdrevive.ico", sizes=[(t, t) for t in tam],
                 append_images=[dibujar(t) for t in tam[:-1]])
-    grande.save(AQUI / "quickrevive.png")
-    dibujar(64).save(AQUI.parent / "interfaz" / "public" / "quickrevive.png")
+    grande.save(AQUI / "sdrevive.png")
+    dibujar(64).save(AQUI.parent / "interfaz" / "public" / "sdrevive.png")
     print("listo")

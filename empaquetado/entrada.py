@@ -1,4 +1,4 @@
-"""Punto de entrada del ejecutable (QuickRevive.exe). Sin consola: si algo falla al abrir,
+"""Punto de entrada del ejecutable (SDRevive.exe). Sin consola: si algo falla al abrir,
 lo dice en una ventana de Windows en vez de cerrarse en silencio."""
 from __future__ import annotations
 
@@ -9,13 +9,13 @@ import traceback
 def _aviso(texto: str) -> None:
     try:
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, texto, "QuickRevive no pudo abrirse", 0x10)
+        ctypes.windll.user32.MessageBoxW(None, texto, "SDRevive no pudo abrirse", 0x10)
     except Exception:       # noqa: BLE001
         pass
 
 
 def _autoprueba(destino: str) -> int:
-    """QuickRevive.exe --autoprueba informe.json: comprueba que el ejecutable trae todo lo que
+    """SDRevive.exe --autoprueba informe.json: comprueba que el ejecutable trae todo lo que
     necesita (sin abrir ventana). Lo usa la comprobación del empaquetado."""
     import json
     informe = {}

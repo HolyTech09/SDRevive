@@ -1,11 +1,11 @@
-"""E4: QuickRevive frente a PhotoRec sobre las mismas imágenes de disco.
+"""E4: SDRevive frente a PhotoRec sobre las mismas imágenes de disco.
 
 Arma imágenes «crudas» (sin sistema de archivos, como una tarjeta formateada) con fotos JPEG
 sintéticas cortadas en clusters, barajadas y con un 10 % de basura, y pasa por ellas las dos
 herramientas. Cuenta, para cada una:
 
 - idénticas: fotos de salida cuyo contenido empieza con una foto original completa;
-- distintas: fotos de salida que no son ninguna original (para QuickRevive, además, cuántas
+- distintas: fotos de salida que no son ninguna original (para SDRevive, además, cuántas
   de esas salieron OK: un OK falso);
 - precisión = idénticas / salidas, exhaustividad = idénticas / fotos;
 - tiempo.
@@ -49,7 +49,7 @@ def imagen_cruda(clusters: list[bytes], ruta: Path) -> None:
     ruta.write_bytes(v.bytes())
 
 
-def con_quickrevive(img: Path, carpeta: Path) -> tuple[list[tuple[Path, str]], float]:
+def con_sdrevive(img: Path, carpeta: Path) -> tuple[list[tuple[Path, str]], float]:
     t0 = time.perf_counter()
     res = recuperar(img, carpeta, tipos=["jpg"])
     seg = time.perf_counter() - t0
@@ -95,7 +95,7 @@ def caso(nombre, clusters, fotos, exe, trabajo, p, cs, semilla) -> list[dict]:
     img = trabajo / f"{nombre}.img"
     imagen_cruda(clusters, img)
     filas = []
-    for herramienta, fn in (("QuickRevive", lambda c: con_quickrevive(img, c)),
+    for herramienta, fn in (("SDRevive", lambda c: con_sdrevive(img, c)),
                             ("PhotoRec", lambda c: con_photorec(exe, img, c))):
         carpeta = trabajo / f"{nombre}_{herramienta}"
         salidas, seg = fn(carpeta)
@@ -114,16 +114,16 @@ def caso(nombre, clusters, fotos, exe, trabajo, p, cs, semilla) -> list[dict]:
 def real(exe: Path, ruta: Path, trabajo: Path) -> list[dict]:
     """Imagen real: solo cuenta. Las fotos no salen de la carpeta temporal y se borran."""
     filas, hashes = [], {}
-    for herramienta, fn in (("QuickRevive", lambda c: con_quickrevive(ruta, c)),
+    for herramienta, fn in (("SDRevive", lambda c: con_sdrevive(ruta, c)),
                             ("PhotoRec", lambda c: con_photorec(exe, ruta, c))):
         carpeta = trabajo / f"real_{herramienta}"
         salidas, seg = fn(carpeta)
         hashes[herramienta] = {hashlib.sha256(p.read_bytes()).hexdigest() for p, _ in salidas}
         filas.append({"caso": "tarjeta real", "herramienta": herramienta, "salidas": len(salidas),
-                      "ok": sum(e == "OK" for _, e in salidas) if herramienta == "QuickRevive" else "",
+                      "ok": sum(e == "OK" for _, e in salidas) if herramienta == "SDRevive" else "",
                       "seg": round(seg, 1)})
         shutil.rmtree(carpeta, ignore_errors=True)
-    comunes = len(hashes["QuickRevive"] & hashes["PhotoRec"])
+    comunes = len(hashes["SDRevive"] & hashes["PhotoRec"])
     for f in filas:
         f["iguales_en_ambas"] = comunes
         print(f, flush=True)

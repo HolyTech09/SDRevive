@@ -412,7 +412,7 @@ class _Mapa:
                 k += 1
 
     def texto(self, pos: int, estado: str, pasada: int, comentario: str = "") -> str:
-        lineas = ["# Mapfile. Created by QuickRevive (formato de GNU ddrescue)"]
+        lineas = ["# Mapfile. Created by SDRevive (formato de GNU ddrescue)"]
         if comentario:
             lineas.append(f"# {comentario}")
         lineas.append("# current_pos  current_status  current_pass")
@@ -1032,7 +1032,7 @@ def crear_imagen(disco: Disco, salida: Path, progreso: ProgresoCb = sin_progreso
         raise
     _marcar_dispersa(dst)
 
-    comentario = f"QuickRevive: origen={_ruta_dispositivo(disco)} bytes={total}"
+    comentario = f"SDRevive: origen={_ruta_dispositivo(disco)} bytes={total}"
     copia = _Copia(lector, dst, mapa, ruta_mapa, cancel, progreso, reintentos, comentario, reanudada)
     completa = False
     conservar = reanudada

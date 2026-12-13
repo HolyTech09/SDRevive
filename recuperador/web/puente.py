@@ -269,7 +269,7 @@ class Api:
                    for c in self._trabajos.values())
 
     def empezar(self, clase: str, datos: dict) -> dict:
-        """clase: recuperar | reparar | convertir | mejorar | revisar. Devuelve {ok, trabajo} o {ok: False, mensaje}."""
+        """clase: recuperar | reparar | convertir | mejorar | tarjeta | revisar. Devuelve {ok, trabajo} o {ok: False, mensaje}."""
         datos = datos or {}
         principal = clase != "revisar"
         en_curso = {"ok": False, "mensaje": "Ya hay un trabajo en curso. Espera a que termine o cancélalo."}
@@ -343,6 +343,13 @@ class Api:
             op = self._opciones_mejora(d.get("opciones") or {})
             tramos = {str(r): (float(t[0]), float(t[1])) for r, t in (d.get("tramos") or {}).items() if t}
             return (lambda c: trabajos.trabajo_mejorar(c, rutas, salida, op, tramos)), "mejorad"
+        if clase == "tarjeta":
+            o = d.get("origen") or {}
+            disco = Disco(int(o["numero"]), str(o.get("nombre", "")), int(o.get("tam", 0)),
+                          list(o.get("letras") or []), bool(o.get("removible", False)), bool(o.get("sistema", False)))
+            copia = Path(d["copia"]) if d.get("copia") else None
+            return (lambda c: trabajos.trabajo_tarjeta(c, str(d.get("accion", "")), disco, copia,
+                                                       bool(d.get("completa", True)))), None
         if clase == "revisar":
             rutas = [Path(r) for r in d.get("rutas", [])]
             return (lambda c: trabajos.trabajo_diagnosticar(c, rutas)), None

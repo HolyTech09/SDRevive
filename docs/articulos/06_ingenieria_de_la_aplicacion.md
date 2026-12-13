@@ -2,11 +2,11 @@
 
 **Español** · [English](../en/06_application_engineering.md)
 
-*Serie técnica de QuickRevive · artículo 6 · ingeniería de software*
+*Serie técnica de SDRevive · artículo 6 · ingeniería de software*
 
 ## Resumen
 
-QuickRevive es una aplicación de escritorio para Windows, escrita en Python y 100 % local, que
+SDRevive es una aplicación de escritorio para Windows, escrita en Python y 100 % local, que
 recupera, repara, convierte y mejora fotos y videos. Este artículo describe cómo está construida
 y no los algoritmos de sus motores (artículos 1 a 5). Hay cuatro capas: motores (`core`),
 servicio sin ventana (`servicio`), puente web (`web`) e interfaz React. Un contrato pequeño
@@ -27,7 +27,7 @@ pywebview, WebView2, PyInstaller, Inno Setup, UIPI, antivirus, pruebas.
 
 ### 1.1 El problema para el usuario
 
-Quien usa QuickRevive tiene una tarjeta dañada o archivos que no abren. Necesita una ventana
+Quien usa SDRevive tiene una tarjeta dañada o archivos que no abren. Necesita una ventana
 que no se congele durante horas de trabajo (una IA de video puede tardar unas 100 veces la
 duración del clip, según el `README.md`), que no estropee lo poco que queda de sus datos, que no
 diga «Completo» sin haberlo comprobado y que funcione sin internet. Además, debe instalarse sin
@@ -68,13 +68,13 @@ otros proyectos del mismo terreno. Solo se compara lo que ese artículo document
 cada proyecto firma o empaqueta su instalador **no se verificó** aquí, porque este trabajo se hizo
 sin red.
 
-| Proyecto | Pila según el artículo 0 | Licencia | Contraste con QuickRevive |
+| Proyecto | Pila según el artículo 0 | Licencia | Contraste con SDRevive |
 |---|---|---|---|
-| Upscayl (https://github.com/upscayl/upscayl) | TypeScript/Electron, con el binario aparte `upscayl-ncnn` (https://github.com/upscayl/upscayl-ncnn), Vulkan | AGPL-3.0 | Interfaz web con motor nativo separado. QuickRevive copia la idea de la interfaz web, pero el motor es Python y vive en el mismo proceso, sin un segundo ejecutable ni Electron. |
+| Upscayl (https://github.com/upscayl/upscayl) | TypeScript/Electron, con el binario aparte `upscayl-ncnn` (https://github.com/upscayl/upscayl-ncnn), Vulkan | AGPL-3.0 | Interfaz web con motor nativo separado. SDRevive copia la idea de la interfaz web, pero el motor es Python y vive en el mismo proceso, sin un segundo ejecutable ni Electron. |
 | chaiNNer (https://github.com/chaiNNer-org/chaiNNer) | Python, interfaz gráfica de nodos (PyTorch, NCNN, ONNX y TensorRT) | GPL-3.0 | El motor también es Python. Su forma de empaquetar no se estudió. |
-| Video2X (https://github.com/k4yt3x/video2x) | C/C++, interfaz Qt6, ncnn y Vulkan, necesita AVX2 | AGPL-3.0 | Interfaz Qt nativa, como la que QuickRevive retiró (§6.1). |
-| API-ReescaladoMejora (https://github.com/davichos2/API-ReescaladoMejora) | API FastAPI con PyTorch | Sin licencia | Separa motor e interfaz por HTTP. QuickRevive separa por capas dentro del proceso, **sin servidor ni puertos**. |
-| PhotoRec, ddrescue (https://www.cgsecurity.org/wiki/PhotoRec, https://www.gnu.org/software/ddrescue/) | C, línea de órdenes | GPL | Sin interfaz gráfica. QuickRevive los toma como referencia de algoritmo (artículo 1), no de distribución. |
+| Video2X (https://github.com/k4yt3x/video2x) | C/C++, interfaz Qt6, ncnn y Vulkan, necesita AVX2 | AGPL-3.0 | Interfaz Qt nativa, como la que SDRevive retiró (§6.1). |
+| API-ReescaladoMejora (https://github.com/davichos2/API-ReescaladoMejora) | API FastAPI con PyTorch | Sin licencia | Separa motor e interfaz por HTTP. SDRevive separa por capas dentro del proceso, **sin servidor ni puertos**. |
+| PhotoRec, ddrescue (https://www.cgsecurity.org/wiki/PhotoRec, https://www.gnu.org/software/ddrescue/) | C, línea de órdenes | GPL | Sin interfaz gráfica. SDRevive los toma como referencia de algoritmo (artículo 1), no de distribución. |
 
 Dos observaciones del artículo 0 influyen en la ingeniería. La primera es la recomendación de
 «separar el motor de la interfaz» (idea 3 de API-ReescaladoMejora), que aquí se cumple con
@@ -271,7 +271,7 @@ aparece una burbuja de `Shell_NotifyIconW(NIM_ADD)`. La burbuja se quita a los 1
    10 1809 o posterior (`MinVersion=10.0.17763`), con compresión `lzma2/ultra64`.
 
 **Cambio de nombre conservando AppId** (`1ea1957`). La aplicación pasó de «Recuperador» a
-QuickRevive. El instalador conserva `AppId={6F0C2A71-…}`, de modo que Windows lo trata como
+SDRevive. El instalador conserva `AppId={6F0C2A71-…}`, de modo que Windows lo trata como
 actualización y no como un segundo programa. Además pone `UsePreviousAppDir=no` (la carpeta nueva
 lleva el nombre nuevo) y usa `[InstallDelete]` para borrar la carpeta y los accesos del nombre
 anterior. El paquete Python sigue llamándose `recuperador`, y los ajustes siguen en
@@ -294,7 +294,7 @@ anterior. El paquete Python sigue llamándose `recuperador`, y los ajustes sigue
 desconocido».
 
 **Autoprueba del ejecutable.** `empaquetado/entrada.py:_autoprueba`, con
-`QuickRevive.exe --autoprueba informe.json [video]`, comprueba sin abrir ventana que el paquete
+`SDRevive.exe --autoprueba informe.json [video]`, comprueba sin abrir ventana que el paquete
 incluye ffmpeg (`imageio_ffmpeg.get_ffmpeg_exe`), los modelos de IA
 (`motivo_no_disponible`), los proveedores de onnxruntime, la interfaz compilada y las claves de
 `Api().arranque()`, y que `PySide6` **no** se ha cargado. Si se le pasa un video, hace además una
@@ -404,8 +404,8 @@ Pruebas por pregunta:
     (corto, largo, fallo, cancelado, ventana al frente), aunque con `ventana`, `parpadear`,
     `notificar` y `al_frente` simulados.
   - `test_arranque_dice_que_hay_disponible`: `administrador` coincide con `es_administrador()`.
-- **P5.** Medido sobre `build/` local: el instalador mide **92,1 MB**, y `build/dist/QuickRevive`
-  ocupa **273,6 MB** en 128 archivos. `Get-AuthenticodeSignature` sobre `QuickRevive.exe`
+- **P5.** Medido sobre `build/` local: el instalador mide **92,1 MB**, y `build/dist/SDRevive`
+  ocupa **273,6 MB** en 128 archivos. `Get-AuthenticodeSignature` sobre `SDRevive.exe`
   devuelve **`NotSigned`**.
 - **P6.** `test_fallo_al_arrancar_con_consola_se_escribe_ahi`,
   `test_fallo_inesperado_al_arrancar_se_muestra` y `test_falta_pywebview_lo_explica`.
@@ -536,7 +536,7 @@ con una prueba que fallaba antes del arreglo. Se dejan aquí como lección.
 
 - `docs/DISENO.md` (secciones Stack, Estructura, API pública e Interfaz) y `README.md` de este
   repositorio.
-- Historial de git: `5710467` (retirar PySide6), `d698400` (antivirus), `1ea1957` (QuickRevive y
+- Historial de git: `5710467` (retirar PySide6), `d698400` (antivirus), `1ea1957` (SDRevive y
   AppId), `2486e6d` (icono y paleta), `054fd9a` (imágenes solo sintéticas).
 - Artículo 0 de esta serie: `docs/articulos/_investigacion_estado_del_arte.md`.
 - Upscayl: https://github.com/upscayl/upscayl · upscayl-ncnn: https://github.com/upscayl/upscayl-ncnn

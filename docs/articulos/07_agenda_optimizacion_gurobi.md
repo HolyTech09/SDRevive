@@ -2,11 +2,11 @@
 
 **Español** · [English](../en/07_optimization_agenda.md)
 
-**Serie técnica QuickRevive, artículo 7 (agenda; hechos E1, §5, y E3, §5.5; la voraz de E1 está en la aplicación, §4.2; Gurobi, no)**
+**Serie técnica SDRevive, artículo 7 (agenda; hechos E1, §5, y E3, §5.5; la voraz de E1 está en la aplicación, §4.2; Gurobi, no)**
 
 ## Resumen
 
-Varias decisiones de QuickRevive se toman hoy con heurísticas voraces. Por ejemplo: qué trozo
+Varias decisiones de SDRevive se toman hoy con heurísticas voraces. Por ejemplo: qué trozo
 sigue a cuál, qué bytes son video y cuáles audio, o de qué lectura tomar un sector. Este artículo
 plantea cinco de ellas como modelos de programación lineal entera mixta (MILP) que se pueden
 resolver de forma exacta con Gurobi en instancias realistas. Para cada uno damos variables,
@@ -28,7 +28,7 @@ fragmentación, 3 semillas y clusters de 32, 16 y 8 KB. Resultados:
   primer modelo («ingenuo») daba un óptimo *mejor* que la verdad y fotos peores que la
   heurística.
 
-La voraz, con este costo, **ya está integrada en QuickRevive** (§4.2): saca el 98–100 % de
+La voraz, con este costo, **ya está integrada en SDRevive** (§4.2): saca el 98–100 % de
 las fotos en las mismas tarjetas, sin Gurobi.
 
 E3 (M3, segmentación del `mdat` sin «moov») también se corrió (§5.5). El camino óptimo por
@@ -57,7 +57,7 @@ contestar dos preguntas:
 
 ### 1.2 Principio de diseño: el solver propone, el decodificador verifica
 
-Ningún modelo sustituye la verificación de QuickRevive. Toda solución del MILP se valida
+Ningún modelo sustituye la verificación de SDRevive. Toda solución del MILP se valida
 decodificando el resultado: la foto se reconstruye y se comprueba con el validador. Solo se marca
 «OK» lo que pasa esa comprobación. El modelo sirve para elegir qué probar, nunca para decidir qué
 mostrar.
@@ -127,7 +127,7 @@ E1 lo confirmó (§5.2): de 156 a 1331 arcos y entre 0,01 y 25 s.
 3. Barajar los clusters dentro de una imagen de disco FAT32 sintética. La fragmentación se
    controla con un parámetro `p`, la probabilidad de que un cluster no vaya contiguo al anterior.
 4. Comparar tres métodos:
-   1. Carving contiguo (lo que hace hoy QuickRevive).
+   1. Carving contiguo (lo que hace hoy SDRevive).
    2. *Greedy Unique Path*.
    3. M1 con Gurobi.
 5. Medir:
@@ -144,7 +144,7 @@ CBC) con un tiempo límite.
 
 ### 3.2 M2: asignación de fragmentos sin cabecera a tablas candidatas
 
-Un fragmento de JPEG sin su cabecera necesita tablas de Huffman y de cuantización. QuickRevive ya
+Un fragmento de JPEG sin su cabecera necesita tablas de Huffman y de cuantización. SDRevive ya
 deduce tablas (ver el [artículo 2](02_reparacion_de_jpeg.md)), pero lo hace foto por foto.
 
 **Datos y variables:**
@@ -261,7 +261,7 @@ Respecto a §3.1 hubo cuatro cambios. Los cuatro vienen de fallos medidos (§6.1
 4. **Poda por alcanzabilidad:** solo entran al modelo los clusters a los que se puede llegar
    desde alguna cabecera.
 
-### 4.2 La voraz dentro de QuickRevive
+### 4.2 La voraz dentro de SDRevive
 
 E1 mostró que la heurística voraz con este costo empata o supera al modelo exacto, que es
 gratis y que no necesita licencia. Por eso es lo que se integró en la aplicación, en
@@ -359,7 +359,7 @@ las 24 instancias (columna `exacto_es_la_verdad` del CSV).
 
 ### 5.3 Lectura
 
-- **Carving contiguo.** Es lo que hace QuickRevive hoy cuando no hay índice. Cae casi
+- **Carving contiguo.** Es lo que hace SDRevive hoy cuando no hay índice. Cae casi
   linealmente con `p`, y con `p = 0,4` y clusters de 8 KB no saca ninguna foto.
 - **Heurística voraz.** Con este costo ya es casi perfecta. Combinar «RST + unión que encaja
   exacto + continuidad de píxeles» deja muy pocos arcos falsos que compitan de verdad.
@@ -503,7 +503,7 @@ o lo que `sigue_bien` acepta: sonido o el final). Es un camino más largo en un 
    ninguna fila entera, decodificando desde el RST más cercano. Después, repetir E1 a 8 y 4 KB
    con la licencia completa.
 2. **E1 sin RST**, con una formulación de costo dependiente del camino (generación de columnas).
-3. ~~Integrar en QuickRevive la heurística voraz con este costo.~~ Hecho (§4.2 y §5.4).
+3. ~~Integrar en SDRevive la heurística voraz con este costo.~~ Hecho (§4.2 y §5.4).
    ~~Los clusters sin ningún marcador y las fotos sin RST.~~ Hecho en el
    [artículo 8](08_reensamblado_sin_marcas.md).
 4. **El resto de la agenda:** M1 y M2 juntos, y M4 cuando exista la copia con varias lecturas.

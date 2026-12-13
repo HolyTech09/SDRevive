@@ -2,7 +2,7 @@
 
 [Español](../articulos/08_reensamblado_sin_marcas.md) · **English**
 
-**QuickRevive technical series, article 8 (continues §4.2 of [article 7](07_optimization_agenda.md); everything described is in the application)**
+**SDRevive technical series, article 8 (continues §4.2 of [article 7](07_optimization_agenda.md); everything described is in the application)**
 
 ## Abstract
 
@@ -57,7 +57,7 @@ algorithm of article 7 (§4.2) did this only when each piece starts with an RST 
 Pal and Memon frame reassembly as disjoint paths with a continuity cost between blocks;
 Garfinkel, as *bifragment gap carving*. Article 7 measured the exact model (Gurobi) against the
 greedy *Parallel Unique Path*. What we do here departs in one point: **no join is accepted on
-its cost alone**. As in the rest of QuickRevive, the decoder has the last word.
+its cost alone**. As in the rest of SDRevive, the decoder has the last word.
 
 ## 3. Method
 

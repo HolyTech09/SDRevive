@@ -2,13 +2,13 @@
 
 **Español** · [English](../en/02_jpeg_repair.md)
 
-*Serie técnica de QuickRevive, artículo 2.*
+*Serie técnica de SDRevive, artículo 2.*
 
 ## Resumen
 
 Una foto JPEG recuperada de una tarjeta SD llega a menudo cortada, con la cabecera destruida
 (un sector ilegible justo al principio), con huecos de ceros dentro de los datos comprimidos o
-con basura delante. QuickRevive trata la reparación como un problema de **selección entre
+con basura delante. SDRevive trata la reparación como un problema de **selección entre
 candidatos**: a partir de los bytes dañados genera un conjunto finito de JPEG completos
 (cabecera propia rescatada, cabecera de una foto de referencia o donante, cabecera genérica con
 dimensiones deducidas, escaneo resincronizado en los marcadores RST, vista previa incrustada),
@@ -60,18 +60,18 @@ marcadores en orden, ausencia de relleno de ceros o 0xFF).
 El artículo 0 ([estado del arte](_investigacion_estado_del_arte.md)) revisa 27 proyectos; aquí
 solo los que tocan JPEG.
 
-| Proyecto | Qué hace | Relación con QuickRevive |
+| Proyecto | Qué hace | Relación con SDRevive |
 |---|---|---|
 | KeeeX/jpegfix (MIT) | Busca los bloques esenciales, maneja inicio y final faltantes; excluye la miniatura al buscar el escaneo principal y la devuelve si el principal no sirve | Misma idea de exclusión de la miniatura (`_rescatar_segmentos` empieza tras el último EOI anterior al SOS; `_analizar_jpeg` descarta un JPEG pequeño contenido en otro mayor) y de vista previa como respaldo |
 | albmac/JPEGVisualRepairTool (GPL-3.0) | Reparación **manual** por MCU: insertar/borrar MCU, corregir el DC | No implementado; es trabajo futuro (realineado y corrección de DC). No se copia código (GPL) |
-| parsingdata/jpeg-fragments (Apache-2.0), van der Meer et al., DFRWS EU 2024 | Detección determinista del punto de fragmentación por errores de búsqueda Huffman y reglas de sintaxis | QuickRevive **no** tiene decodificador Huffman propio; usa Pillow + ffmpeg. Es el camino natural para un oráculo más fino |
-| PhotoRec (GPL-2.0+) | Carving con validador por formato; en JPEG decodifica hasta el primer error | Mismo principio de «validar decodificando»; QuickRevive además repara la cabecera |
+| parsingdata/jpeg-fragments (Apache-2.0), van der Meer et al., DFRWS EU 2024 | Detección determinista del punto de fragmentación por errores de búsqueda Huffman y reglas de sintaxis | SDRevive **no** tiene decodificador Huffman propio; usa Pillow + ffmpeg. Es el camino natural para un oráculo más fino |
+| PhotoRec (GPL-2.0+) | Carving con validador por formato; en JPEG decodifica hasta el primer error | Mismo principio de «validar decodificando»; SDRevive además repara la cabecera |
 | Pal, Sencar y Memon (DFRWS 2008), Sencar y Memon (DFRWS 2009) | Prueba de hipótesis secuencial para el punto de fragmentación; asociar fragmentos sin cabecera a tablas candidatas | Nuestra elección entre cabeceras candidatas es un caso degenerado (un solo fragmento, pocas cabeceras) |
 | Garfinkel (DFRWS 2007), *bifragment gap carving* | Probar huecos entre cabecera y pie hasta que el archivo valide | No implementado en la reparación; ver artículo 1 y trabajo futuro |
 | JPEG-Repair / guías de disktuna | Cabecera donante, pseudo-decodificador, tipos de corrupción | Base de la técnica de referencia/donante (`docs/INVESTIGACION.md`, §4.4) |
 
 Diferencia principal: las herramientas abiertas revisadas o son manuales (JVRT) o no reparan la
-cabecera sin donante. QuickRevive intenta, por este orden, piezas propias, donante y, solo en la
+cabecera sin donante. SDRevive intenta, por este orden, piezas propias, donante y, solo en la
 reparación manual, tablas genéricas con dimensiones deducidas.
 
 ## 3. Método
@@ -522,5 +522,5 @@ y aun así la fracción informada es 0,9: ver §6.3.
    https://people.cs.umass.edu/~liberato/courses/2019-spring-compsci590f/lecture-notes/04-jpeg-recovery
 10. DiskTuna, tipos de corrupción JPEG y reparación.
     https://www.disktuna.com/jpeg-repair-manual-types-of-jpeg-corruption/
-11. QuickRevive, `docs/INVESTIGACION.md` (§3.2, §4.1-4.6) y
+11. SDRevive, `docs/INVESTIGACION.md` (§3.2, §4.1-4.6) y
     [artículo 0](_investigacion_estado_del_arte.md).

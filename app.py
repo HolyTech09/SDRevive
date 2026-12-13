@@ -1,4 +1,4 @@
-"""QuickRevive: rescata fotos y videos.
+"""SDRevive: rescata fotos y videos.
 
     python app.py              abre la ventana (interfaz web con pywebview)
 """
@@ -31,7 +31,7 @@ def _avisar_fallo(texto: str) -> None:
             return
         except Exception:     # noqa: BLE001
             pass
-    _caja_mensaje("QuickRevive no pudo abrirse", texto)
+    _caja_mensaje("SDRevive no pudo abrirse", texto)
 
 
 def _abrir() -> int:
@@ -55,7 +55,7 @@ def main() -> int:
                           f"Detalle técnico:\n{traceback.format_exc()}")
         return 1
     except Exception:     # noqa: BLE001 - cualquier fallo al arrancar debe verse, no perderse
-        _avisar_fallo("QuickRevive no pudo abrirse por un problema inesperado.\n\n"
+        _avisar_fallo("SDRevive no pudo abrirse por un problema inesperado.\n\n"
                       f"Detalle técnico:\n{traceback.format_exc()}")
         return 1
 

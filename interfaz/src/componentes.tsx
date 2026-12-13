@@ -22,6 +22,7 @@ const trazos: Record<string, ReactNode> = {
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>,
   atras: <><path d="m15 5-7 7 7 7" /></>,
   adelante: <><path d="m9 5 7 7-7 7" /></>,
+  pulso: <><path d="M6 3h9l3 3v15H6z" /><path d="M8.5 14h2l1.2-3 1.6 5 1.2-2h1.5" /></>,
   lupa: <><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></>,
   actualizar: <><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 5v6h-6" /></>,
 };

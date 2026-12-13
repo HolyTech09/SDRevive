@@ -1,4 +1,4 @@
-# QuickRevive (antes «Recuperador») — diseño y contrato
+# SDRevive (antes «Recuperador») — diseño y contrato
 
 **Español** · [English](en/DESIGN.md)
 

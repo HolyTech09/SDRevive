@@ -1,12 +1,12 @@
-# Research: open source projects similar to QuickRevive
+# Research: open source projects similar to SDRevive
 
 [Español](<../articulos/_investigacion_estado_del_arte.md>) · **English**
 
 Date: 2026-12-03. Star counts, language, license and last activity (`pushed_at`) taken from the public GitHub API (`api.github.com/repos/...`, unauthenticated) where possible. Other data comes from READMEs or official pages. No code from any repository was downloaded or executed, and no user data was sent.
 
-How to read the licenses if we wanted to **copy code** into QuickRevive:
+How to read the licenses if we wanted to **copy code** into SDRevive:
 - **MIT, BSD or Apache-2.0**: code can be copied, keeping the copyright notice.
-- **GPL-2.0 or GPL-3.0**: if code is copied, all of QuickRevive would have to be released as GPL. Calling a separate executable is usually acceptable, but it must be distributed with its license.
+- **GPL-2.0 or GPL-3.0**: if code is copied, all of SDRevive would have to be released as GPL. Calling a separate executable is usually acceptable, but it must be distributed with its license.
 - **AGPL-3.0**: same as GPL, and it also applies if offered over a network. Better not to copy code.
 - **Reading the code to understand the technique and reimplementing it from scratch** does not copy code, so there is no problem with any of these licenses.
 
@@ -19,9 +19,9 @@ How to read the licenses if we wanted to **copy code** into QuickRevive:
 - **What it does:** a thesis prototype. It is a FastAPI API that receives a video and returns an enhanced one: upscaling with Real-ESRGAN (for example, from 720p to 1080p), noise reduction and automatic contrast adjustment. It uses PyTorch, OpenCV and FFmpeg.
 - **What can be seen in the repository:** `main.py`, `models.py`, `utils.py`, a `RealESRGAN/` folder, test scripts (`Comparativa-Pruebas.py`, `ParametrosCompresion-Pruebas.py`, `test_compression.py`), an `op.ipynb` notebook and sample extracted frames.
 - **Ideas to steal:**
-  1. **Comparative test bench** (`Comparativa-Pruebas.py`, `ParametrosCompresion-Pruebas.py`): a script that runs QuickRevive over a fixed set of damaged videos and photos and computes metrics (PSNR/SSIM against the original, or no-reference NIQE/BRISQUE), plus size and time. It ensures every change is measured rather than judged "by eye".
+  1. **Comparative test bench** (`Comparativa-Pruebas.py`, `ParametrosCompresion-Pruebas.py`): a script that runs SDRevive over a fixed set of damaged videos and photos and computes metrics (PSNR/SSIM against the original, or no-reference NIQE/BRISQUE), plus size and time. It ensures every change is measured rather than judged "by eye".
   2. **Sweep of output compression parameters** (CRF and preset against quality and size) to automatically choose the CRF of the final enhanced video. Today the x4 upscale can inflate the file a lot.
-  3. **Separate the engine (API) from the interface.** Exposing QuickRevive's engine as a module or CLI makes automated testing and batch processing easier. No network: CLI or local process only.
+  3. **Separate the engine (API) from the interface.** Exposing SDRevive's engine as a module or CLI makes automated testing and batch processing easier. No network: CLI or local process only.
 - **Red flags:** no license, so legally nothing can be copied. It is a PyTorch prototype, which is heavy compared to our ONNX/DirectML. No activity since 2025-11.
 
 ---
@@ -33,7 +33,7 @@ How to read the licenses if we wanted to **copy code** into QuickRevive:
 - **Data:** C++, GPL-3.0+, version 1.30 from January 1, 2026 (according to the manual). Active.
 - **What it does:** rescue copying of disks with a resumable mapfile. Phases: **copying** (up to 4 passes in large blocks; the first 2 alternate direction and skip areas with errors or slow reads), **trimming** (rereads sector by sector the edges of failed blocks), **sweeping**, **scraping** (sector by sector whatever is missing) and **retrying** (`-r N`). Mapfile states: `?` non-tried, `*` non-trimmed, `/` non-scraped, `-` bad, `+` finished.
 - **Ideas to steal:**
-  1. **Exponential skip** (`-K`): after an error or a slow read, it skips a distance that doubles on each failure, up to 1 % of the disk, and resets to the initial value when it finds good data. If QuickRevive skips a fixed amount, this is a direct improvement on SD cards with large damaged areas.
+  1. **Exponential skip** (`-K`): after an error or a slow read, it skips a distance that doubles on each failure, up to 1 % of the disk, and resets to the initial value when it finds good data. If SDRevive skips a fixed amount, this is a direct improvement on SD cards with large damaged areas.
   2. **Slow-read threshold** (`--min-read-rate`): a dying SD card usually becomes slow before failing. Treating "slow" the same as "error" in the first pass avoids stressing the bad area and gets the easy parts out first.
   3. **Domain mapfile** (`--domain-mapfile`) and **fill mode**: rescue only the useful areas first (FAT, directories and clusters of the files the user selected) and the rest afterward. Fill mode fills bad sectors in the image with a recognizable pattern (for example, "BAD SECTOR") so that carving and repair know which bytes are fake. It is very useful for repairing JPEG and AVI, because it allows reconstructing around the gap instead of decoding garbage.
   4. **ddrescuelog**: combine mapfiles with AND/OR from several attempts or different readers (two SD readers). It works as a "merge attempts" mode.
@@ -60,7 +60,7 @@ How to read the licenses if we wanted to **copy code** into QuickRevive:
 - **Data:** 383 stars, C, no license declared on GitHub (the original is considered public domain as a work of the U.S. government; verify). Last push 2023-05-26. Practically abandoned.
 - **What it does:** header-and-footer carving, plus "built-in" extractors that read the format's internal structures.
 - **Ideas to steal:**
-  1. **User-editable signature configuration file** with extension, case sensitivity, maximum size, header, optional footer, `?` wildcard and `FORWARD`/`REVERSE`/`NEXT` modes (for example, `NEXT` for formats without a footer: it cuts at the next header). In QuickRevive it would let an advanced user add their camera's format without recompiling.
+  1. **User-editable signature configuration file** with extension, case sensitivity, maximum size, header, optional footer, `?` wildcard and `FORWARD`/`REVERSE`/`NEXT` modes (for example, `NEXT` for formats without a footer: it cuts at the next header). In SDRevive it would let an advanced user add their camera's format without recompiling.
   2. **audit.txt**: a log per recovered file with offset, size and method. Useful for support and for "explainability" in the interface.
 - **Red flags:** abandoned.
 
@@ -90,7 +90,7 @@ How to read the licenses if we wanted to **copy code** into QuickRevive:
 - **Ideas:**
   - Reassembly is finding **k vertex-disjoint paths** (one per header) in a complete graph with weights measuring "how well fragment j fits after i". The "greedy unique path" and "parallel unique path" variants are heuristics.
   - **Bifragment gap carving**: if a file has a header and footer but does not validate, try all gaps `(start, length)` between them until it validates. On SD cards this is the typical case: a file split in two by an occupied cluster.
-  - Sencar and Memon: a fragment **without a header** can be associated with a candidate header by testing which Huffman tables decode it without errors. QuickRevive already deduces DQT/DHT, so this extends it to "which of the N photos on this card does this piece belong to?".
+  - Sencar and Memon: a fragment **without a header** can be associated with a candidate header by testing which Huffman tables decode it without errors. SDRevive already deduces DQT/DHT, so this extends it to "which of the N photos on this card does this piece belong to?".
 - **Red flags:** some patents (US7941464, US7895237, US7756899) cover variants of reassembly. They have probably already expired or are about to (they were filed around 2006–2008), but this should be verified before commercializing.
 
 ### 1.7 dvrescue (mipops)
@@ -98,8 +98,8 @@ How to read the licenses if we wanted to **copy code** into QuickRevive:
 - **Data:** 142 stars, C++, BSD-3-Clause, last push 2026-11-30. Very active.
 - **What it does:** DV tape migration for archivists.
 - **Ideas to steal:**
-  1. **dvmerge**: with **several captures or reads** of the same damaged material, it picks for each frame the version with the fewest errors. Applied to QuickRevive: if the user reads the SD card twice (or with two readers), or if there are two copies of the same video (carving plus FAT), merge frame by frame or sector by sector keeping the best.
-  2. **Per-frame error report with visualization**: a color map of which frames or regions are damaged. In QuickRevive's interface this would be a "damage timeline" of the repaired video, which we do not have today.
+  1. **dvmerge**: with **several captures or reads** of the same damaged material, it picks for each frame the version with the fewest errors. Applied to SDRevive: if the user reads the SD card twice (or with two readers), or if there are two copies of the same video (carving plus FAT), merge frame by frame or sector by sector keeping the best.
+  2. **Per-frame error report with visualization**: a color map of which frames or regions are damaged. In SDRevive's interface this would be a "damage timeline" of the repaired video, which we do not have today.
   3. **XML schema (XSD) for the report**: a structured, verifiable repair report.
 - **Red flags:** none (BSD).
 
@@ -132,7 +132,7 @@ How to read the licenses if we wanted to **copy code** into QuickRevive:
 - **What it does:** recovers mp4, mov and 3gp with H.264 from a 10 to 20 second reference clip from the same device. It dumps the reference's NALs to `*-nals.txt` and **learns statistics** (`*-nals-stat.txt`: NAL types and sizes). It splits the video into `.h264` and the rest into `*-out-audio.raw`. For AAC it uses `aacfixer` (with faad2) and **brute force** on the audio blocks. If the audio was PCM or MP3, renaming or converting is enough.
 - **Ideas to steal:**
   1. **Statistical NAL model**: distribution of sizes and of the sequence of types (for example, IDR every N, P in between) learned from the file itself or from the reference, to score candidate segmentations. This decides what is video and what is audio in ambiguous areas.
-  2. **"Whatever is not video is audio"**: after segmenting the NALs, everything left between them is treated as audio blocks, and then the start of each AAC frame is searched for. QuickRevive already deduces channels and sample rate; this idea gives it a natural candidate for the boundaries.
+  2. **"Whatever is not video is audio"**: after segmenting the NALs, everything left between them is treated as audio blocks, and then the start of each AAC frame is searched for. SDRevive already deduces channels and sample rate; this idea gives it a natural candidate for the boundaries.
   3. **Raw intermediate outputs** (`.h264`, `.aac`, `.wav`) in addition to the final MP4: when remuxing fails, the user can still take something away.
 - **Red flags:** GPL-3.0, Perl, no activity since 2022.
 
@@ -141,7 +141,7 @@ How to read the licenses if we wanted to **copy code** into QuickRevive:
 - **Data:** C, **GPL-3.0 or later**, version 2026-11-10. Active.
 - **What it does:** repairs corrupt DJI drone videos **without a reference**. It contains **tables of SPS/PPS (and VPS for H.265) embedded per model, resolution and fps** (for example, `SPS_1080p30_default`). It asks the user for the format in a menu, prepends the appropriate SPS/PPS, walks the `mdat` reading 4-byte NAL lengths, converts them to Annex B start codes (`00 00 00 01`) and, if a length is absurd, **resynchronizes by searching byte by byte for a plausible pattern**. It writes a raw `.h264` that is then remuxed with ffmpeg.
 - **Ideas to steal:**
-  1. **Library of "known parameters per camera"**: in addition to deducing SPS/PPS from the frames (which QuickRevive already does), keep a catalog of real SPS/PPS from common cameras (GoPro, DJI, Android and iPhone phones, dashcams) to test against the catalog first and deduce only if nothing fits. Each successfully repaired video (or each healthy reference) can **add its SPS/PPS to the local catalog**, without network access.
+  1. **Library of "known parameters per camera"**: in addition to deducing SPS/PPS from the frames (which SDRevive already does), keep a catalog of real SPS/PPS from common cameras (GoPro, DJI, Android and iPhone phones, dashcams) to test against the catalog first and deduce only if nothing fits. Each successfully repaired video (or each healthy reference) can **add its SPS/PPS to the local catalog**, without network access.
   2. **Ask the user only when there is ambiguity**: a menu like "what resolution and fps did you record at?" when deduction leaves 2 or 3 candidates. It is a simple and effective UX.
   3. **Resynchronization after an invalid NAL length**: search for the next plausible length prefix (high bytes at 0 and a valid NAL type in byte 5).
 - **Red flags:** GPL-3.0. The SPS/PPS themselves are camera data, not code; extracting them from our own test videos has no licensing problem.
@@ -170,7 +170,7 @@ How to read the licenses if we wanted to **copy code** into QuickRevive:
 - **What it does:** looks for the essential JPEG blocks and assembles a viable output. It handles a missing start and a missing end, and discards EXIF/JFIF and other fields. **It first locates the embedded thumbnail in order to exclude that area when searching for the main scan** and, if the main one cannot be recovered, **it returns the thumbnail**.
 - **Ideas to steal:**
   1. **Exclude the EXIF thumbnail when searching for the main scan.** It is a typical mistake: the thumbnail's `FFD8…FFD9` fools carving and repair.
-  2. **Thumbnail as fallback**: if the main photo is unrecoverable, offer the thumbnail (usually 160×120) and, optionally, **upscale it with Real-ESRGAN x4**. It goes from "nothing" to "something" with what QuickRevive already has.
+  2. **Thumbnail as fallback**: if the main photo is unrecoverable, offer the thumbnail (usually 160×120) and, optionally, **upscale it with Real-ESRGAN x4**. It goes from "nothing" to "something" with what SDRevive already has.
 - **Red flags:** MIT, can be copied. Few stars, no activity since 2023.
 
 ### 3.2 albmac/JPEGVisualRepairTool (JVRT)
@@ -180,7 +180,7 @@ How to read the licenses if we wanted to **copy code** into QuickRevive:
 - **Ideas to steal:**
   1. **Automatic DC offset correction** after a bit error. After a gap, the DC values (which are coded as differences) are offset and the rest of the image comes out with a different color or brightness. The per-component DC offset that minimizes the discontinuity with the strip above can be estimated and applied.
   2. **Horizontal realignment**: if k MCUs were lost or are extra, the rest of the image is "shifted". Find the k that minimizes the vertical difference between MCU rows (a cheap 1D problem).
-  3. **Advanced manual mode** in QuickRevive: after automatic repair, let the user mark "garbage starts here" and decide whether to crop or shift.
+  3. **Advanced manual mode** in SDRevive: after automatic repair, let the user mark "garbage starts here" and decide whether to crop or shift.
 - **Red flags:** GPL-3.0, do not copy; reimplement the idea.
 
 ### 3.3 geomaster/jaypack
@@ -201,7 +201,7 @@ How to read the licenses if we wanted to **copy code** into QuickRevive:
   1. **`realesr-general-x4v3` with denoise control (`-dn`)**: this model interpolates the weights of two variants (with and without denoise) so the user can control with a slider how much it smooths. With ONNX both variants can be exported, blended at load time (`w = dn·w1 + (1−dn)·w2`) and run on DirectML. It is much lighter than x4plus and addresses the typical complaint that "the AI leaves a waxy face".
   2. **Arbitrary `--outscale`**: many SD videos are 640×480; x4 gives 2560×1920, which is excessive. Infer at x4 and downscale with Lanczos to 1080p, or use the x2 model directly.
   3. **Alpha channel and 16 bits**: process alpha separately (classic upscaling) so as not to break PNGs with transparency in the "convert and enhance" part.
-  4. **Tiles with `pre_pad` and reflection padding** to avoid seams at the joins (if QuickRevive already uses tiles, check that there is overlap and blending).
+  4. **Tiles with `pre_pad` and reflection padding** to avoid seams at the joins (if SDRevive already uses tiles, check that there is overlap and blending).
 - **Red flags:** BSD, no problem. `face_enhance` (GFPGAN) adds another network and has mixed weight licenses.
 
 ### 4.2 RealBasicVSR (ckkelvinchan) and MMagic (open-mmlab)
@@ -209,8 +209,8 @@ How to read the licenses if we wanted to **copy code** into QuickRevive:
 - **Data:** RealBasicVSR has 1,130 stars, Python, Apache-2.0, last push 2023-06-05 (unmaintained). MMagic has 7,486 stars, Apache-2.0, last push 2024-08-06 (not very active).
 - **What it does:** real-world video super-resolution. Two-stage training (first without perceptual and adversarial losses, then with them). Inference with `--max-seq-len` to limit memory per block of frames.
 - **Ideas to steal:**
-  1. **Pre-cleaning module (according to the paper "Investigating Tradeoffs in Real-World VSR")**: before propagating information between frames, it cleans each frame **iteratively until the change drops below a threshold**, so that artifacts are not amplified during propagation. For QuickRevive: with repaired videos (frames with damaged blocks), applying our classic cleanup first (hqdn3d or deblock) and then RealBasicVSR reduces artifact propagation.
-  2. **`max_seq_len` as a VRAM control**: process in windows of N frames with overlap and discard the edges of each window. If QuickRevive processes in fixed batches, the overlap avoids quality "jumps" between windows.
+  1. **Pre-cleaning module (according to the paper "Investigating Tradeoffs in Real-World VSR")**: before propagating information between frames, it cleans each frame **iteratively until the change drops below a threshold**, so that artifacts are not amplified during propagation. For SDRevive: with repaired videos (frames with damaged blocks), applying our classic cleanup first (hqdn3d or deblock) and then RealBasicVSR reduces artifact propagation.
+  2. **`max_seq_len` as a VRAM control**: process in windows of N frames with overlap and discard the edges of each window. If SDRevive processes in fixed batches, the overlap avoids quality "jumps" between windows.
   3. **Choose the window based on available VRAM** (with DirectML the adapter's memory can be queried via DXGI).
 - **Red flags:** depends on mmcv/mmedit, which are heavy and difficult on Windows. We already use ONNX, good. Both projects are practically abandoned.
 
@@ -219,7 +219,7 @@ How to read the licenses if we wanted to **copy code** into QuickRevive:
 - **Data:** 22,983 stars, C++, **AGPL-3.0**, last push 2026-03-07.
 - **What it does:** super-resolution and **frame interpolation** framework for video. v6 is a C/C++ rewrite with a pipeline that, according to the README, **needs no extra disk space** (frames are not written as intermediate files). Processors: Real-ESRGAN, Real-CUGAN and RIFE (via ncnn and Vulkan), and Anime4K v4 or MPV GLSL shaders. Multilingual Qt6 GUI. Requires AVX2 and Vulkan.
 - **Ideas to steal:**
-  1. **Streaming processing with no frames on disk**: an `ffmpeg -f rawvideo` pipeline to stdout, ONNX inference and `ffmpeg -f rawvideo` from stdin to encode. If QuickRevive extracts PNGs to disk, this saves gigabytes and time.
+  1. **Streaming processing with no frames on disk**: an `ffmpeg -f rawvideo` pipeline to stdout, ONNX inference and `ffmpeg -f rawvideo` from stdin to encode. If SDRevive extracts PNGs to disk, this saves gigabytes and time.
   2. **Frame interpolation (RIFE)**: videos from old cameras and phones on SD cards are often 15 fps. RIFE has lightweight ONNX exports (for example, from version 4.x on) and it **can also fill in frames lost during repair**: if untrunc or our AVI repair leaves gaps of 1 or 2 frames, they are interpolated instead of duplicated.
   3. **"Light AI" shaders (Anime4K/GLSL)** as a middle ground between classic and Real-ESRGAN for machines without a decent GPU.
 - **Red flags:** **AGPL-3.0**, do not copy anything. Requires Vulkan (we use DirectML).
@@ -240,7 +240,7 @@ How to read the licenses if we wanted to **copy code** into QuickRevive:
 - **Data:** 53,626 stars, TypeScript/Electron, **AGPL-3.0**, last push 2026-12-02. upscayl-ncnn has 482 stars, C, AGPL-3.0.
 - **What it does:** desktop AI image upscaler (Real-ESRGAN via ncnn and Vulkan), with community models (HFA2k "High Fidelity", Remacri, UltraSharp) and custom models. It does batches: if a model does not support an action, it first upscales everything and then post-processes (compression and scale).
 - **Ideas to steal:**
-  1. **"One-button" UX**: choose a folder, choose a model with a sample thumbnail per model, and process. It is the standard users expect; QuickRevive should show a **before/after preview with a slider** on a 256×256 crop before launching the batch.
+  1. **"One-button" UX**: choose a folder, choose a model with a sample thumbnail per model, and process. It is the standard users expect; SDRevive should show a **before/after preview with a slider** on a 256×256 crop before launching the batch.
   2. **Visible GPU selector** (very relevant with DirectML on laptops with an iGPU and a dGPU).
   3. **Catalog of alternative models** (UltraSharp, Remacri): they usually give more natural results on photos than `x4plus`. The license of each model must be checked; several are CC BY-NC-SA.
 - **Red flags:** **AGPL-3.0** (do not copy). Several community models are non-commercial.
@@ -317,7 +317,7 @@ How to read the licenses if we wanted to **copy code** into QuickRevive:
 
 ---
 
-## 7. The 10 best ideas for QuickRevive (in priority order)
+## 7. The 10 best ideas for SDRevive (in priority order)
 
 | # | Idea | Why | Difficulty | Source |
 |---|---|---|---|---|

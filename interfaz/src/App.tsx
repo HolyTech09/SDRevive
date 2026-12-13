@@ -5,12 +5,14 @@ import Convertir from "./secciones/Convertir";
 import Mejorar from "./secciones/Mejorar";
 import Recuperar from "./secciones/Recuperar";
 import Reparar from "./secciones/Reparar";
+import Tarjeta from "./secciones/Tarjeta";
 
 const SECCIONES = [
   { id: "recuperar", nombre: "Recuperar tarjeta", icono: "tarjeta", Comp: Recuperar },
   { id: "reparar", nombre: "Reparar archivos", icono: "reparar", Comp: Reparar },
   { id: "convertir", nombre: "Convertir", icono: "convertir", Comp: Convertir },
   { id: "mejorar", nombre: "Mejorar", icono: "mejorar", Comp: Mejorar },
+  { id: "tarjeta", nombre: "Cuidar tarjeta", icono: "pulso", Comp: Tarjeta },
 ] as const;
 type Id = (typeof SECCIONES)[number]["id"];
 
@@ -49,7 +51,7 @@ export default function App() {
   return (
     <div className="app">
       <nav className="riel" aria-label="Secciones">
-        <div className="marca" title="QuickRevive"><img src="./quickrevive.png" alt="QuickRevive" width={30} height={30} /></div>
+        <div className="marca" title="SDRevive"><img src="./sdrevive.png" alt="SDRevive" width={30} height={30} /></div>
         <span className="ficha" aria-hidden="true" ref={ficha} />
         {SECCIONES.map((s) => (
           <button key={s.id} data-seccion={s.id} aria-current={actual === s.id ? "page" : undefined} aria-label={s.nombre} title={s.nombre}
@@ -58,7 +60,7 @@ export default function App() {
             {ocupadas[s.id] && <span className="punto" title="Trabajando" />}
           </button>
         ))}
-        <span className="abajo" title="Tus originales solo se leen: nunca se modifican ni se borran."><Icono n="escudo" t={16} /></span>
+        <span className="abajo" title="Tus originales solo se leen: nunca se modifican ni se borran. Solo «Cuidar tarjeta» escribe en una tarjeta, y solo después de copiarla."><Icono n="escudo" t={16} /></span>
       </nav>
       {arranque ? SECCIONES.map(({ id, Comp }) => (
         <div key={id} style={{ display: actual === id ? "contents" : "none" }}>

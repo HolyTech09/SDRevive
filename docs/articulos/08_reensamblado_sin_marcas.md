@@ -2,7 +2,7 @@
 
 **Español** · [English](../en/08_reassembly_without_markers.md)
 
-**Serie técnica QuickRevive, artículo 8 (continúa el §4.2 del [artículo 7](07_agenda_optimizacion_gurobi.md); todo lo descrito está en la aplicación)**
+**Serie técnica SDRevive, artículo 8 (continúa el §4.2 del [artículo 7](07_agenda_optimizacion_gurobi.md); todo lo descrito está en la aplicación)**
 
 ## Resumen
 
@@ -58,7 +58,7 @@ solo cuando cada trozo empieza con un RST cuyo número encaja.
 Pal y Memon plantean el reensamblado como caminos disjuntos con un costo de continuidad entre
 bloques; Garfinkel, el *bifragment gap carving*. El artículo 7 midió el modelo exacto (Gurobi)
 contra la voraz *Parallel Unique Path*. Lo de aquí se aparta en un punto: **ninguna unión se da
-por buena solo por su costo**. Como en el resto de QuickRevive, el decodificador tiene la
+por buena solo por su costo**. Como en el resto de SDRevive, el decodificador tiene la
 última palabra.
 
 ## 3. Método

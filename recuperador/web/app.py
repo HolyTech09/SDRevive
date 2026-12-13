@@ -1,4 +1,4 @@
-"""Ventana de escritorio de QuickRevive: la interfaz web (recuperador/web/estatico) dentro de
+"""Ventana de escritorio de SDRevive: la interfaz web (recuperador/web/estatico) dentro de
 una ventana nativa de Windows (pywebview + WebView2). La lógica es la de siempre, en Python.
 
     python -m recuperador.web.app            la app
@@ -30,7 +30,7 @@ def _registrar_soltar(ventana, api: Api) -> None:
     ventana.dom.document.events.drop += DOMEventHandler(al_soltar, prevent_default=True, stop_propagation=True)
 
 
-def _barra_oscura(titulo: str = "QuickRevive") -> None:
+def _barra_oscura(titulo: str = "SDRevive") -> None:
     """Barra de título oscura (Windows 10 2004+ / 11), a juego con la interfaz."""
     if sys.platform != "win32":
         return
@@ -55,7 +55,7 @@ def crear(prueba=None):
     url = "http://localhost:5173" if dev else str(ESTATICO / "index.html")
     if not dev and not (ESTATICO / "index.html").is_file():
         raise FileNotFoundError(f"Falta la interfaz compilada en {ESTATICO}. Compílala con: npm --prefix interfaz run build")
-    ventana = webview.create_window("QuickRevive", url, js_api=api, width=1360, height=860, min_size=(1100, 700),
+    ventana = webview.create_window("SDRevive", url, js_api=api, width=1360, height=860, min_size=(1100, 700),
                                     background_color=FONDO, text_select=False)
     api._poner_ventana(ventana)
 

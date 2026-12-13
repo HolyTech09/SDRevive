@@ -1,14 +1,15 @@
-# QuickRevive
+# SDRevive
 
 [Español](README.md) · **English**
 
-(It used to be called «Recuperador».)
+(It used to be called «QuickRevive» and, before that, «Recuperador».)
 
 A Windows desktop program that rescues photos and videos from a damaged card, repairs files that
-won't open, converts them to other formats and enhances old videos (up to 4K). Everything happens
+won't open, converts them to other formats, enhances old videos (up to 4K) and checks and repairs
+the card or USB stick itself. Everything happens
 on your computer: nothing is uploaded or downloaded.
 
-![QuickRevive: the Mejorar (Enhance) section with the before/after viewer](docs/captura_mejorar_web.png)
+![SDRevive: the Mejorar (Enhance) section with the before/after viewer](docs/captura_mejorar_web.png)
 
 ## Documentation
 
@@ -25,12 +26,13 @@ How each part works and how it was tested: **[docs/en](docs/en/README.md)**.
 | 6 | [Application engineering](docs/en/06_application_engineering.md) |
 | 7 | [Reassembling photos in pieces](docs/en/07_optimization_agenda.md) |
 | 8 | [Photos in pieces without markers](docs/en/08_reassembly_without_markers.md) |
+| 9 | [Card care](docs/en/09_card_care.md) |
 
 The overall design is in [docs/en/DESIGN.md](docs/en/DESIGN.md).
 
 ## How to open it
 
-**With the installer:** `build\QuickRevive-1.0.0-instalador.exe` installs it with its shortcut;
+**With the installer:** `build\SDRevive-1.0.0-instalador.exe` installs it with its shortcut;
 Python is not needed. It uses Microsoft Edge WebView2, which already comes with Windows 10 and 11.
 
 **From this folder:**
@@ -47,7 +49,7 @@ repairing or converting, it is not needed.
 
 ## What each section does
 
-The four sections are chosen in the bar on the left. In each one: what you are working on is in
+The five sections are chosen in the bar on the left. In each one: what you are working on is in
 the center, the settings on the right (with the main button at the bottom), and the progress in
 the bottom strip. Files and folders can be dragged in from Explorer.
 
@@ -120,9 +122,29 @@ reason). The «Tipo» (Type) column says whether it is a photo or a video (the f
 you hover the mouse over it). While it works you see the progress and, once it can be calculated,
 roughly how much time is left.
 
+
+**Cuidar tarjeta (Card care).** For when the camera says it cannot write to the card or stops
+while recording. *Revisar* (Check) only reads: it tells whether Windows sees the card as
+read-only, whether the file system was left half-written, whether its two file tables disagree,
+how many sectors could not be read when copying it and how fast it reads. Everything else writes
+to the card, so it is only allowed with the finished `.img` copy from «Recuperar» (it checks that
+the copy is of that card) and after confirming:
+- *Write test*: writes the whole card (or a sample) with data that carries its own position and
+  reads it back, like H2testw or F3. This exposes fake cards (they claim more than they store),
+  areas that no longer accept data, and whether it writes fast enough to record video. At the end
+  it leaves the card formatted; if it is fake, only with the part that really stores data.
+- *Fix errors*: chkdsk on its drives, without formatting.
+- *Remove read-only*: Windows' lock. If it stays locked, the card protected itself at the end of
+  its life and cannot be fixed.
+- *Format properly*: new table, partition aligned to 4 MiB and FAT32 up to 32 GB or exFAT if
+  larger, as the SD standard asks.
+
+Only cards, USB sticks and external drives are listed; never the Windows disk or an internal one.
+
 ## Rules it always follows
 
-- The card and the original files are only read; they are never modified.
+- The card and the original files are only read; they are never modified. The one exception is
+  «Cuidar tarjeta», which writes to the card only with its finished `.img` copy and after you confirm.
 - It never overwrites: if the name already exists, it saves with `_1`, `_2`…
 - It does not say «Completo» without having opened and checked the result. A repaired video that
   only needed a few frames replaced comes out complete, and it says how many.
@@ -175,14 +197,14 @@ roughly how much time is left.
 1. `npm --prefix interfaz install` (once) and `npm --prefix interfaz run build`: builds the
    interface into `recuperador/web/estatico`.
 2. `python -m PyInstaller --noconfirm --distpath build/dist --workpath build/obra empaquetado/Recuperador.spec`:
-   leaves the program in `build/dist/QuickRevive/` (`QuickRevive.exe` and what it needs).
+   leaves the program in `build/dist/SDRevive/` (`SDRevive.exe` and what it needs).
 3. With Inno Setup 6 (installed in `%LOCALAPPDATA%\Programs\Inno Setup 6`):
    `& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" empaquetado\instalador.iss`
-   produces `build\QuickRevive-1.0.0-instalador.exe` (~92 MB; installs for your user only, without
+   produces `build\SDRevive-1.0.0-instalador.exe` (~92 MB; installs for your user only, without
    asking for permissions, with a shortcut in the Start menu and, if you want, on the desktop; it is
    uninstalled from Windows).
 
-To check an executable without opening the window: `QuickRevive.exe --autoprueba informe.json [video]`
+To check an executable without opening the window: `SDRevive.exe --autoprueba informe.json [video]`
 writes whether it found ffmpeg, the models, the graphics card and the interface (and, with a video,
 makes an AI preview).
 
@@ -209,4 +231,4 @@ Window screenshot: `docs/captura_mejorar_web.png` (Mejorar, with the before/afte
 
 ## License
 
-QuickRevive's code is released under the [MIT](LICENSE) license. The included models keep their original licenses (see "Third-party credits").
+SDRevive's code is released under the [MIT](LICENSE) license. The included models keep their original licenses (see "Third-party credits").

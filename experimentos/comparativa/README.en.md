@@ -1,4 +1,4 @@
-# E4: QuickRevive versus PhotoRec
+# E4: SDRevive versus PhotoRec
 
 [Español](README.md) · **English**
 
@@ -17,13 +17,13 @@ python e4_photorec.py --photorec C:\path\photorec_win.exe --fotos 40 --cluster 3
 ```
 
 **How it counts.** An output is *identical* if its content starts with a complete original
-photo. *Different* outputs match no original; in brackets, how many of them QuickRevive marked
+photo. *Different* outputs match no original; in brackets, how many of them SDRevive marked
 as good (OK). `p` is the probability that a photo jumps elsewhere on the disk between two
 consecutive clusters.
 
 ## Results (synthetic cards, both seeds added)
 
-| Photos | Cluster | p | QuickRevive: identical | QuickRevive: different (OK) | QuickRevive: time | PhotoRec: identical | PhotoRec: different | PhotoRec: time |
+| Photos | Cluster | p | SDRevive: identical | SDRevive: different (OK) | SDRevive: time | PhotoRec: identical | PhotoRec: different | PhotoRec: time |
 |---|---|---|---|---|---|---|---|---|
 | With RST | 16 KB | 0 | 100 % | 0 (0) | 2 s | 100 % | 0 | 2 s |
 | With RST | 16 KB | 0.1 | 100 % | 0 (0) | 5–7 s | 52 % | 0 | 2 s |
@@ -38,8 +38,8 @@ consecutive clusters.
 | No RST | 32 KB | 0.1 | 88 % | 5 (3) | 9–19 s | 45 % | 0 | 2 s |
 | No RST | 32 KB | 0.3 | 85 % | 6 (1) | 24–36 s | 22 % | 0 | 2 s |
 
-**Real card** (Nikon, healthy FAT32, `e4_real.csv`): QuickRevive outputs 116 JPEGs, all OK, in
-44 s; PhotoRec outputs 621 JPEGs in 15 s. All 116 QuickRevive photos are among PhotoRec's,
+**Real card** (Nikon, healthy FAT32, `e4_real.csv`): SDRevive outputs 116 JPEGs, all OK, in
+44 s; PhotoRec outputs 621 JPEGs in 15 s. All 116 SDRevive photos are among PhotoRec's,
 byte for byte. The other 505 were not inspected; most likely they are the previews embedded in
 every Nikon photo, which PhotoRec saves as separate files.
 
@@ -47,7 +47,7 @@ every Nikon photo, which PhotoRec saves as separate files.
 
 - **Without fragmentation** (p = 0) both get 100 %. PhotoRec is faster.
 - **With fragmentation**, PhotoRec only gets the photos that stayed whole and contiguous
-  (22–78 %), and what it outputs is always the right photo. QuickRevive reassembles the pieces
+  (22–78 %), and what it outputs is always the right photo. SDRevive reassembles the pieces
   by content: 98–100 % with RST and 82–98 % without.
 - **Mixed photos marked OK: 5 of 720 photos.** All come from contiguous carving, not from
   reassembly. Right after one photo's header came a cluster of another photo from the same

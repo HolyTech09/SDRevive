@@ -2,11 +2,11 @@
 
 [Español](<../articulos/06_ingenieria_de_la_aplicacion.md>) · **English**
 
-*QuickRevive technical series · article 6 · software engineering*
+*SDRevive technical series · article 6 · software engineering*
 
 ## Abstract
 
-QuickRevive is a desktop application for Windows, written in Python and 100 % local, that
+SDRevive is a desktop application for Windows, written in Python and 100 % local, that
 recovers, repairs, converts and enhances photos and videos. This article describes how it is built,
 not the algorithms of its engines (articles 1 to 5). There are four layers: engines (`core`),
 windowless service (`servicio`), web bridge (`web`) and React interface. A small contract
@@ -27,7 +27,7 @@ pywebview, WebView2, PyInstaller, Inno Setup, UIPI, antivirus, testing.
 
 ### 1.1 The problem for the user
 
-A QuickRevive user has a damaged card or files that will not open. They need a window
+A SDRevive user has a damaged card or files that will not open. They need a window
 that does not freeze during hours of work (a video AI can take about 100 times the
 length of the clip, according to `README.md`), that does not ruin what little is left of their data, that does not
 say "Complete" without having checked it, and that works without internet. It must also install without
@@ -68,13 +68,13 @@ are built and distributed. Only what that article documents is compared. How
 each project signs or packages its installer **was not verified** here, because this work was done
 without network access.
 
-| Project | Stack according to article 0 | License | Contrast with QuickRevive |
+| Project | Stack according to article 0 | License | Contrast with SDRevive |
 |---|---|---|---|
-| Upscayl (https://github.com/upscayl/upscayl) | TypeScript/Electron, with the separate binary `upscayl-ncnn` (https://github.com/upscayl/upscayl-ncnn), Vulkan | AGPL-3.0 | Web interface with a separate native engine. QuickRevive copies the web-interface idea, but the engine is Python and lives in the same process, with no second executable and no Electron. |
+| Upscayl (https://github.com/upscayl/upscayl) | TypeScript/Electron, with the separate binary `upscayl-ncnn` (https://github.com/upscayl/upscayl-ncnn), Vulkan | AGPL-3.0 | Web interface with a separate native engine. SDRevive copies the web-interface idea, but the engine is Python and lives in the same process, with no second executable and no Electron. |
 | chaiNNer (https://github.com/chaiNNer-org/chaiNNer) | Python, node-based graphical interface (PyTorch, NCNN, ONNX and TensorRT) | GPL-3.0 | The engine is also Python. Its packaging was not studied. |
-| Video2X (https://github.com/k4yt3x/video2x) | C/C++, Qt6 interface, ncnn and Vulkan, requires AVX2 | AGPL-3.0 | Native Qt interface, like the one QuickRevive retired (§6.1). |
-| API-ReescaladoMejora (https://github.com/davichos2/API-ReescaladoMejora) | FastAPI API with PyTorch | No license | Separates engine and interface over HTTP. QuickRevive separates by layers inside the process, **with no server and no ports**. |
-| PhotoRec, ddrescue (https://www.cgsecurity.org/wiki/PhotoRec, https://www.gnu.org/software/ddrescue/) | C, command line | GPL | No graphical interface. QuickRevive uses them as an algorithmic reference (article 1), not a distribution one. |
+| Video2X (https://github.com/k4yt3x/video2x) | C/C++, Qt6 interface, ncnn and Vulkan, requires AVX2 | AGPL-3.0 | Native Qt interface, like the one SDRevive retired (§6.1). |
+| API-ReescaladoMejora (https://github.com/davichos2/API-ReescaladoMejora) | FastAPI API with PyTorch | No license | Separates engine and interface over HTTP. SDRevive separates by layers inside the process, **with no server and no ports**. |
+| PhotoRec, ddrescue (https://www.cgsecurity.org/wiki/PhotoRec, https://www.gnu.org/software/ddrescue/) | C, command line | GPL | No graphical interface. SDRevive uses them as an algorithmic reference (article 1), not a distribution one. |
 
 Two observations from article 0 influence the engineering. The first is the recommendation to
 "separate the engine from the interface" (idea 3 from API-ReescaladoMejora), which is met here with
@@ -279,7 +279,7 @@ a `Shell_NotifyIconW(NIM_ADD)` balloon appears. The balloon is removed after 12 
    10 1809 or later (`MinVersion=10.0.17763`), with `lzma2/ultra64` compression.
 
 **Rename while keeping the AppId** (`1ea1957`). The application went from «Recuperador» to
-QuickRevive. The installer keeps `AppId={6F0C2A71-…}`, so Windows treats it as an
+SDRevive. The installer keeps `AppId={6F0C2A71-…}`, so Windows treats it as an
 update and not as a second program. It also sets `UsePreviousAppDir=no` (the new folder
 carries the new name) and uses `[InstallDelete]` to remove the folder and shortcuts with the
 old name. The Python package is still called `recuperador`, and settings are still in
@@ -302,7 +302,7 @@ old name. The Python package is still called `recuperador`, and settings are sti
 publisher".
 
 **Executable self-test.** `empaquetado/entrada.py:_autoprueba`, with
-`QuickRevive.exe --autoprueba informe.json [video]`, checks without opening a window that the package
+`SDRevive.exe --autoprueba informe.json [video]`, checks without opening a window that the package
 includes ffmpeg (`imageio_ffmpeg.get_ffmpeg_exe`), the AI models
 (`motivo_no_disponible`), the onnxruntime providers, the built interface and the keys of
 `Api().arranque()`, and that `PySide6` has **not** been loaded. If given a video, it also produces an
@@ -412,8 +412,8 @@ Tests by question:
     (short, long, failure, cancelled, window in foreground), although with `ventana`, `parpadear`,
     `notificar` and `al_frente` mocked.
   - `test_arranque_dice_que_hay_disponible`: `administrador` matches `es_administrador()`.
-- **Q5.** Measured on the local `build/`: the installer is **92.1 MB**, and `build/dist/QuickRevive`
-  takes **273.6 MB** in 128 files. `Get-AuthenticodeSignature` on `QuickRevive.exe`
+- **Q5.** Measured on the local `build/`: the installer is **92.1 MB**, and `build/dist/SDRevive`
+  takes **273.6 MB** in 128 files. `Get-AuthenticodeSignature` on `SDRevive.exe`
   returns **`NotSigned`**.
 - **Q6.** `test_fallo_al_arrancar_con_consola_se_escribe_ahi`,
   `test_fallo_inesperado_al_arrancar_se_muestra` and `test_falta_pywebview_lo_explica`.
@@ -544,7 +544,7 @@ with a test that failed before the fix. They are kept here as a lesson.
 
 - `docs/DISENO.md` (sections Stack, Estructura, API pública and Interfaz) and `README.md` of this
   repository.
-- Git history: `5710467` (retire PySide6), `d698400` (antivirus), `1ea1957` (QuickRevive and
+- Git history: `5710467` (retire PySide6), `d698400` (antivirus), `1ea1957` (SDRevive and
   AppId), `2486e6d` (icon and palette), `054fd9a` (synthetic images only).
 - Article 0 of this series: `docs/articulos/_investigacion_estado_del_arte.md`.
 - Upscayl: https://github.com/upscayl/upscayl · upscayl-ncnn: https://github.com/upscayl/upscayl-ncnn

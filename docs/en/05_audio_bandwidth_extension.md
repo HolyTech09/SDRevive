@@ -2,7 +2,7 @@
 
 [Español](<../articulos/05_extension_de_banda_de_audio.md>) · **English**
 
-**QuickRevive technical series, article 5**
+**SDRevive technical series, article 5**
 
 ## Abstract
 

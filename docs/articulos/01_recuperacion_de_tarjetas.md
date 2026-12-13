@@ -2,12 +2,12 @@
 
 **Español** · [English](../en/01_card_recovery.md)
 
-*Serie técnica de QuickRevive, artículo 1. Todo lo que se afirma aquí remite a una función del
+*Serie técnica de SDRevive, artículo 1. Todo lo que se afirma aquí remite a una función del
 repositorio, a una prueba o a una medición descrita en la sección 6.*
 
 ## Resumen
 
-Se describe el motor de recuperación de QuickRevive, una aplicación de escritorio para Windows,
+Se describe el motor de recuperación de SDRevive, una aplicación de escritorio para Windows,
 100 % local, que rescata fotos y videos de tarjetas SD con el índice dañado o con sectores
 ilegibles. El proceso tiene tres etapas: (1) una copia del dispositivo a una imagen `.img`, por
 fases y al estilo de GNU ddrescue, con un mapa de estados por intervalo, reanudación tras una
@@ -369,7 +369,7 @@ un corpus fragmentado real; ni el hardware exacto de los tiempos anteriores.
 En la tarjeta Nikon las dos herramientas sacan las mismas 116 fotos, byte a byte (PhotoRec
 guarda además 505 JPEG más, que no se revisaron; lo más probable es que sean las vistas
 previas internas). En tarjetas sintéticas formateadas con fotos en trozos, PhotoRec saca solo
-las que quedaron seguidas (22–78 %) y QuickRevive las reúne (82–100 %). **Límite conocido:** en
+las que quedaron seguidas (22–78 %) y SDRevive las reúne (82–100 %). **Límite conocido:** en
 5 de 720 fotos sintéticas el tallado contiguo dio por buena (OK) una mezcla de dos fotos de la
 misma cámara: tras la cabecera seguía un cluster de la otra y el Huffman se resincroniza. Los
 cuatro detectores probados confunden estas mezclas con fotos reales (detalle en E4).
@@ -493,4 +493,4 @@ cuatro detectores probados confunden estas mezclas con fotos reales (detalle en 
 7. S. Garfinkel, «Carving contiguous and fragmented files with fast object validation», DFRWS 2007 (*bifragment gap carving*).
 8. dvrescue. https://github.com/mipops/dvrescue
 9. Microsoft, *exFAT file system specification*. https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification
-10. QuickRevive, artículo 0: [estado del arte](_investigacion_estado_del_arte.md); `docs/DISENO.md` (contrato y caso real).
+10. SDRevive, artículo 0: [estado del arte](_investigacion_estado_del_arte.md); `docs/DISENO.md` (contrato y caso real).

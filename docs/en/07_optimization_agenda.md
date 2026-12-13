@@ -2,11 +2,11 @@
 
 [Español](<../articulos/07_agenda_optimizacion_gurobi.md>) · **English**
 
-**QuickRevive technical series, article 7 (agenda; E1 done, §5, and E3, §5.5; E1's greedy method is in the application, §4.2; Gurobi is not)**
+**SDRevive technical series, article 7 (agenda; E1 done, §5, and E3, §5.5; E1's greedy method is in the application, §4.2; Gurobi is not)**
 
 ## Abstract
 
-Several QuickRevive decisions are made today with greedy heuristics. For example: which piece
+Several SDRevive decisions are made today with greedy heuristics. For example: which piece
 follows which, which bytes are video and which are audio, or which read to take a sector from. This article
 poses five of them as mixed-integer linear programming (MILP) models that can be
 solved exactly with Gurobi on realistic instances. For each one we give variables,
@@ -28,7 +28,7 @@ levels, 3 seeds and clusters of 32, 16 and 8 KB. Results:
   first ("naive") model gave an optimum *better* than the ground truth and worse photos than the
   heuristic.
 
-The greedy method, with this cost, **is already integrated in QuickRevive** (§4.2): it gets 98–100 % of
+The greedy method, with this cost, **is already integrated in SDRevive** (§4.2): it gets 98–100 % of
 the photos on the same cards, without Gurobi.
 
 E3 (M3, segmentation of the `mdat` without "moov") was also run (§5.5). The optimal path by
@@ -57,7 +57,7 @@ answer two questions:
 
 ### 1.2 Design principle: the solver proposes, the decoder verifies
 
-No model replaces QuickRevive's verification. Every MILP solution is validated
+No model replaces SDRevive's verification. Every MILP solution is validated
 by decoding the result: the photo is rebuilt and checked with the validator. Only what passes that check
 is marked "OK". The model is used to choose what to try, never to decide what to
 show.
@@ -131,7 +131,7 @@ E1 confirmed it (§5.2): from 156 to 1331 arcs and between 0.01 and 25 s.
 3. Shuffle the clusters inside a synthetic FAT32 disk image. Fragmentation is
    controlled by a parameter `p`, the probability that a cluster is not contiguous with the previous one.
 4. Compare three methods:
-   1. Contiguous carving (what QuickRevive does today).
+   1. Contiguous carving (what SDRevive does today).
    2. *Greedy Unique Path*.
    3. M1 with Gurobi.
 5. Measure:
@@ -148,7 +148,7 @@ CBC) with a time limit is used.
 
 ### 3.2 M2: assigning headerless fragments to candidate tables
 
-A JPEG fragment without its header needs Huffman and quantization tables. QuickRevive already
+A JPEG fragment without its header needs Huffman and quantization tables. SDRevive already
 infers tables (see [article 2](02_jpeg_repair.md)), but it does so photo by photo.
 
 **Data and variables:**
@@ -264,7 +264,7 @@ There were four changes with respect to §3.1. All four come from measured failu
 4. **Reachability pruning:** only clusters that can be reached
    from some header enter the model.
 
-### 4.2 The greedy method inside QuickRevive
+### 4.2 The greedy method inside SDRevive
 
 E1 showed that the greedy heuristic with this cost ties or beats the exact model, that it is
 free and that it needs no license. That is why it is what was integrated into the application, in
@@ -362,7 +362,7 @@ all 24 instances (column `exacto_es_la_verdad` in the CSV).
 
 ### 5.3 Interpretation
 
-- **Contiguous carving.** This is what QuickRevive does today when there is no index. It drops almost
+- **Contiguous carving.** This is what SDRevive does today when there is no index. It drops almost
   linearly with `p`, and with `p = 0,4` and 8 KB clusters it gets no photo at all.
 - **Greedy heuristic.** With this cost it is already almost perfect. Combining "RST + join that fits
   exactly + pixel continuity" leaves very few false arcs that really compete.
@@ -506,7 +506,7 @@ or something `sigue_bien` accepts: sound or the end). It is a longest path in a 
    whole row, decoding from the nearest RST. Then repeat E1 at 8 and 4 KB
    with the full license.
 2. **E1 without RST**, with a path-dependent cost formulation (column generation).
-3. ~~Integrate the greedy heuristic with this cost into QuickRevive.~~ Done (§4.2 and §5.4).
+3. ~~Integrate the greedy heuristic with this cost into SDRevive.~~ Done (§4.2 and §5.4).
    ~~Clusters with no marker at all and photos without RST.~~ Done in
    [article 8](08_reassembly_without_markers.md).
 4. **The rest of the agenda:** M1 and M2 together, and M4 once the copy with multiple reads exists.
