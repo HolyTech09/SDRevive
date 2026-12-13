@@ -160,7 +160,9 @@ Solo aparecen tarjetas, memorias USB y discos externos; nunca el disco de Window
 - Tarjetas con el índice corrupto cuando los datos siguen ahí (caso real con que se
   probó: tarjeta Nikon de 3.9 GB, 116 fotos y 7 videos recuperados).
 - Fotos cortadas (salva la parte que queda), con basura delante o con el inicio roto.
-- Videos AVI cortados o sin índice.
+- Videos AVI cortados o sin índice, y los que se quedaron sin principio porque la cámara se
+  cortó grabando: se arman con la cabecera de otro video sano de la misma tarjeta y salen como
+  «Parcial», sin fecha propia.
 - MP4/MOV que la cámara o el celular no terminó de guardar (le falta el final, también si
   además se cortó a medias). Con otro video sano de la misma cámara sale exacto y con
   sonido. Sin él, si el video es H.264 (lo normal en celulares y cámaras), el programa

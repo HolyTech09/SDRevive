@@ -12,7 +12,7 @@ video. Overview: [README.en.md](README.en.md). How each part works and how it wa
 
 | Path | What |
 |---|---|
-| `recuperador/core/` | Engine: card imaging (`discos`), file systems (`sistema_archivos`), carving and recovery (`recuperacion`, `firmas`), JPEG reassembly (`reensamblar_jpeg`), JPEG/video repair, enhancement, sound extraction and fixing (`sonido`), card check and repair (`salud_tarjeta`) |
+| `recuperador/core/` | Engine: card imaging (`discos`), file systems (`sistema_archivos`), carving and recovery (`recuperacion`, `firmas`), JPEG reassembly (`reensamblar_jpeg`), JPEG/video repair, AVI without a header (`avi_sin_cabecera`), enhancement, sound extraction and fixing (`sonido`), card check and repair (`salud_tarjeta`) |
 | `recuperador/servicio/` | Jobs (recover, repair, convert, enhance, sound, card) with no window code |
 | `recuperador/web/` | pywebview window and the JS bridge (`puente.py`) to the UI |
 | `interfaz/` | React + Vite UI (`npm run build` → `recuperador/web/estatico/`) |

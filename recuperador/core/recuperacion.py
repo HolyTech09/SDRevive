@@ -138,7 +138,10 @@ def recuperar(imagen: Path, carpeta_salida: Path, progreso: ProgresoCb = sin_pro
       union (metodo secuencial): salen PARCIAL con un aviso,
       "perdidos_en_zonas_ilegibles": archivos que el indice de la tarjeta nombra pero
       cuyo comienzo cayo en una zona ilegible; salen como FALLO, sin archivo, con
-      `origen` = "cluster N/<nombre original>").
+      `origen` = "cluster N/<nombre original>"),
+      "videos_sin_cabecera": videos AVI cuyo principio no llego a escribirse (la camara se
+      corto grabando) y que se armaron con la cabecera de otro AVI sano de la tarjeta
+      (ver avi_sin_cabecera); salen PARCIAL, avisando de que la cabecera es prestada).
 
     Una foto dañada puede dar mas de un resultado con el mismo `origen`: la foto y,
     aparte, su vista previa (`<nombre>_vista.jpg`) o su version arreglada
@@ -159,7 +162,7 @@ def recuperar(imagen: Path, carpeta_salida: Path, progreso: ProgresoCb = sin_pro
         informe = {}
     informe.update(omitidos=0, omitidos_por_tipo={}, en_zonas_ilegibles=0,
                    vistas_previas=0, cabeceras_arregladas=0, perdidos_en_zonas_ilegibles=0,
-                   reunidas_por_contenido=0, reunidas_sin_confirmar=0)
+                   reunidas_por_contenido=0, reunidas_sin_confirmar=0, videos_sin_cabecera=0)
     if imagen.stat().st_size == 0:
         return []
     if sectores_malos is None:
@@ -318,6 +321,7 @@ def _recuperar(m, carpeta: Path, progreso: ProgresoCb, cancel: Cancelador,
     # ayuda que salen de el (vista previa rescatada, version con la cabecera arreglada).
     bloques: list[list[ResultadoArchivo]] = []
     donantes = _Donantes()
+    donantes_avi: list[tuple[_Hallazgo, str]] = []   # AVI sanos que pueden prestar su cabecera
     # Fotos JPEG con el inicio dañado: se dejan para el final, cuando ya se conocen
     # todas las fotos sanas de la tarjeta que pueden prestarles la cabecera.
     pendientes: list[tuple[list, _Hallazgo, int, ResultadoArchivo, list]] = []
@@ -354,6 +358,8 @@ def _recuperar(m, carpeta: Path, progreso: ProgresoCb, cancel: Cancelador,
                 informe["vistas_previas"] += len(extras)
                 if h.tipo == "JPG" and r.estado == OK:
                     donantes.anotar(m, h.offset, r.tam)
+                if h.tipo == "AVI" and r.estado == OK and r.salida is not None:
+                    donantes_avi.append((h, r.salida.name))
                 cab = _cabecera_reunible(m, h) if h.tipo == "JPG" and r.estado != OK else None
                 if cab is not None:
                     bloque = []
@@ -395,6 +401,18 @@ def _recuperar(m, carpeta: Path, progreso: ProgresoCb, cancel: Cancelador,
             bloque.extend([*nuevos, *extras])
             for x in bloque:
                 entregar(x)
+
+        # Videos AVI que quedaron sin cabecera (la camara se corto grabando): se arman con la
+        # de un AVI sano de la misma tarjeta, en lo que ningun archivo hallado ocupa.
+        if donantes_avi and (quiero is None or "AVI" in quiero):
+            ocupados = [(h.offset, h.offset + max(tams.get(i) or 0, h.medida.tam if h.medida.fiable
+                                                  else h.medida.recorrido, _SECTOR))
+                        for i, h in enumerate(hallados)]
+            for r in _sin_cabecera(m, zonas, ocupados, donantes_avi, carpeta, usados, efimero,
+                                   malos, cancel, progreso):
+                informe["videos_sin_cabecera"] += 1
+                bloques.append([r])
+                entregar(r)
 
         # Archivos que el indice de la tarjeta conoce pero cuyo comienzo cayo en una zona que
         # no se pudo leer: no hay nada que guardar, pero la persona tiene que saber cuales son.
@@ -1060,6 +1078,91 @@ def _reunir(m, hallados: list[_Hallazgo], por_reunir: list, ocupa: dict, indices
             seguro = all(b == a + 1 for a, b in zip(cam, cam[1:]))
             if fin < 0 or not aplicar(lista[f.clave], cam, fin + 2, seguro):
                 usados_cl.difference_update(set(cam) - set(f.clusters))
+
+
+def _libres(total: int, ocupados: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Tramos [ini, fin) de la imagen que no ocupa ningun tramo de `ocupados`."""
+    libres = []
+    pos = 0
+    for a, b in sorted(ocupados):
+        if a > pos:
+            libres.append((pos, a))
+        pos = max(pos, b)
+    if pos < total:
+        libres.append((pos, total))
+    return libres
+
+
+def _sin_cabecera(m, zonas: list[_Zona], ocupados: list[tuple[int, int]],
+                  donantes_avi: list[tuple[_Hallazgo, str]], carpeta: Path, usados: set[str],
+                  efimero: bool, malos: "_Malos", cancel: Cancelador,
+                  progreso: ProgresoCb) -> list[ResultadoArchivo]:
+    """Arma los videos AVI sin cabecera (avi_sin_cabecera) y los comprueba cuadro a cuadro.
+
+    Siempre PARCIAL: la cabecera es prestada. Una racha que no da ni un cuadro sano no se
+    entrega (seria otra cosa que se parece a un AVI)."""
+    from . import avi_sin_cabecera as asc
+    from . import reparar_video as rv
+    nombres: dict[int, str] = {}
+    donantes = []
+    for h, nombre in donantes_avi:
+        d = asc.leer_donante(m, h.offset, h.zona.fin)
+        if d is not None:
+            donantes.append(d)
+            nombres[h.offset] = nombre
+    if not donantes:
+        return []
+
+    def avance(f: float) -> None:
+        progreso(_FRACCION_GUARDADO + (1 - _FRACCION_GUARDADO) * 0.5 * f,
+                 "Buscando videos que quedaron sin cabecera…")
+    rachas = asc.buscar(m, _libres(len(m), ocupados), donantes, cancel, avance)
+    salida: list[ResultadoArchivo] = []
+    for k, racha in enumerate(rachas, 1):
+        cancel.comprobar()
+        progreso(_FRACCION_GUARDADO + (1 - _FRACCION_GUARDADO) * (0.5 + 0.5 * (k - 1) / len(rachas)),
+                 f"Armando videos que quedaron sin cabecera… {k} de {len(rachas)}")
+        zona = next((z for z in zonas if z.inicio <= racha.inicio < z.fin), None)
+        if zona is not None and zona.vol is not None:
+            numero, origen = zona.vol.cluster_de(racha.inicio), f"cluster {zona.vol.cluster_de(racha.inicio)}"
+        else:
+            numero, origen = racha.inicio // _SECTOR, f"offset 0x{racha.inicio:X}"
+        nombre = f"REC_{numero:06d}_sin_cabecera.AVI"
+        destino = ruta_unica(carpeta, nombre)
+        try:
+            cuadros = asc.escribir(m, racha, destino, cancel)
+        except Cancelado:
+            raise
+        except OSError:
+            _borrar(destino)
+            continue
+        if not cuadros:
+            _borrar(destino)
+            continue
+        try:
+            estado, detalle = rv.describir_dano(rv.medir_dano(destino, cancel=cancel))
+        except Cancelado:
+            _borrar(destino)
+            raise
+        except Exception:     # noqa: BLE001 - sin medida no se puede decir que sea un video
+            estado, detalle = FALLO, ""
+        if estado == FALLO:
+            _borrar(destino)
+            continue
+        usados.add(destino.name.upper())
+        tam = destino.stat().st_size
+        donante = nombres.get(racha.donante.offset, "otro video")
+        texto = (f"Video sin principio (la cámara se cortó mientras grababa): se armó con la "
+                 f"cabecera de {donante}, de la misma tarjeta. {detalle[:1].upper()}{detalle[1:].rstrip('.')}.")
+        if estado != OK:
+            texto += " Se arregla en «Reparar archivos»."
+        texto += " No tiene fecha propia; revisa que se vea y se oiga bien."
+        if malos.toca(racha.inicio, racha.fin):
+            texto += f" Parte del video estaba en una {_MARCA_ILEGIBLE}."
+        if efimero:
+            _borrar(destino)
+        salida.append(ResultadoArchivo(origen, destino, "AVI", PARCIAL, texto, tam))
+    return salida
 
 
 def _inicio_danado(m, h: _Hallazgo, tam: int, r: ResultadoArchivo) -> bool:

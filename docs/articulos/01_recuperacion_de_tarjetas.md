@@ -275,6 +275,17 @@ $$e(f) = \begin{cases}
   propia cabecera o con la de una foto sana cercana de la misma tarjeta (`_Donantes`,
   `_arreglar_inicio`; el detalle está en el artículo 2). Los archivos que el índice nombra pero
   cuyo primer sector es ilegible salen como FALLO sin archivo (`_perdidos`).
+- **AVI sin cabecera** (`core/avi_sin_cabecera.py`, `_sin_cabecera`): si la cámara se corta
+  grabando, no escribe el principio del archivo y en la tarjeta quedan los trozos `00dc`
+  (cuadros) y `01wb` (sonido) seguidos, sin `RIFF`/`hdrl` delante; ninguna firma los ve. Al
+  final se buscan esas rachas en lo que ningún archivo hallado ocupa y se arman con la
+  cabecera de un AVI que salió OK de la misma tarjeta (el más cercano que la precede), solo si
+  casa: mismos flujos, sonido en múltiplos de su alineación y, en MJPEG, el primer, el central
+  y el último cuadro del mismo ancho y alto. Hace falta al menos un segundo de cuadros (y no
+  menos de 10). El archivo se escribe con las cuentas y el índice rehechos
+  (`reparar_video._volcar_avi`, que no copia la fecha del donante: va fuera de `hdrl`) y se
+  mide cuadro a cuadro; si no da ni un cuadro sano no se entrega. Sale **siempre PARCIAL**
+  (la cabecera es prestada) y el detalle nombra al donante.
 
 ## 5. Implementación
 
@@ -289,6 +300,7 @@ $$e(f) = \begin{cases}
 | FAT / exFAT | `core/sistema_archivos.py:Volumen`, `_fusionar_fats`, `_cargar_tramos`, `mapa_bits`, `VistaCadena` |
 | Detección y medida | `core/firmas.py:detectar_tipo`, `medir`, `tam_*` |
 | Orquestación | `core/recuperacion.py:recuperar`, `_zonas`, `_buscar`, `_tam_contiguo`, `_procesar`, `_validar` |
+| AVI sin cabecera | `core/avi_sin_cabecera.py:leer_donante`, `buscar`, `escribir`; `core/recuperacion.py:_sin_cabecera` |
 | Trabajo completo (copia → recuperación, reanudación, notas al usuario) | `servicio/trabajos.py:trabajo_recuperar`, `_copia_a_medias` |
 
 Invariantes de seguridad del código: el origen se abre siempre en `'rb'` (`_abrir_origen`) y la
@@ -317,6 +329,7 @@ inyectado (`tests/test_imagen_fases.py:DiscoSimulado`) que tiene sectores malos,
 | `tests/test_reensamblar_jpeg.py` | 10 ✔ | 15 s | P3: fotos en trozos en una tarjeta formateada (sin FAT ni directorio) reunidas por su contenido, con EXIF, con intervalos menores que una fila, sin RST (método secuencial) y con trozos que empiezan sin marcador; una foto distinta no se da por buena ni se mezclan fotos con las mismas tablas; la medida no se salta la cabecera de otra foto |
 | `tests/test_exfat.py` | 45 ✔ | 0,8 s | P2: geometría y suma de exFAT, mapa de bits, `NoFatChain`, nombres largos, borrados, fusión FAT1/FAT2, `enlace_sospechoso`, geometría de la tarjeta real |
 | `tests/test_rescate_fotos.py` | 23 ✔ | 4,3 s | P4: % y altura del daño, vistas previas, cabecera rehecha |
+| `tests/test_avi_sin_cabecera.py` | 4 ✔ | 0,8 s | P3–P4: un AVI MJPEG sin cabecera se arma con la de otro de la tarjeta, todos sus cuadros sanos y PARCIAL; sin donante, con donante de otra resolución o con menos de un segundo de cuadros no se inventa nada |
 | `tests/test_hallazgos_motor.py` | 24 ✔ | 7,8 s | P3–P4: hallazgos de una revisión adversarial (centro de video destruido, MP4 pegados, PNG con alto volteado, bits volteados en el arranque…) |
 | `tests/test_revision.py` | 17 ✔ | 7,6 s | P1–P4: tiempo restante, registros viejos, exFAT reformateado, filas de archivos perdidos |
 | **Total** | **185 ✔** | | |
@@ -451,6 +464,11 @@ cuatro detectores probados confunden estas mezclas con fotos reales (detalle en 
   una voraz con todas a la vez y lo que pasa las comprobaciones sale OK. Sin ellas, un método
   secuencial, foto a foto, cuyo resultado sale PARCIAL con un aviso (nada confirma cada
   unión). Lo que no sale queda PARCIAL (la parte de arriba).
+- **AVI sin cabecera:** hace falta un AVI sano de la misma cámara en la tarjeta, y solo se
+  arman rachas contiguas: si la grabación quedó en trozos sueltos, cada trozo de más de un
+  segundo sale aparte. Fuera de MJPEG solo se comprueba que casen los flujos y que el video se
+  decodifique. En la tarjeta real de la cámara Nikon del caso armó la grabación cortada que a
+  mano se había armado igual (2:12, 2 cuadros dañados de 3,974).
 - **Validadores:** OK depende de Pillow y ffmpeg. En video que no es MJPEG, el recuento de
   cuadros dañados es aproximado y por lo bajo (`docs/DISENO.md`). CR3 no tiene validador.
 - **Rendimiento:** la búsqueda corre en un solo hilo. Los tiempos se midieron en una sola

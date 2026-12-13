@@ -292,6 +292,18 @@ $$e(f) = \begin{cases}
   with their own header or with that of a nearby healthy photo from the same card (`_Donantes`,
   `_arreglar_inicio`; details are in article 2). Files that the index names but whose first
   sector is unreadable come out as FALLO with no file (`_perdidos`).
+- **AVI without a header** (`core/avi_sin_cabecera.py`, `_sin_cabecera`): if the camera cuts out
+  while recording, it does not write the start of the file, and the card keeps the `00dc`
+  (frames) and `01wb` (sound) chunks one after another with no `RIFF`/`hdrl` in front; no
+  signature sees them. At the end those runs are searched for in the space no found file takes
+  up, and they are put together with the header of an AVI from the same card that came out OK
+  (the nearest one before it), only if it fits: the same streams, sound in multiples of its
+  block alignment and, in MJPEG, the first, middle and last frames with the same width and
+  height. At least one second of frames is needed (and never fewer than 10). The file is written
+  with the counts and the index rebuilt (`reparar_video._volcar_avi`, which does not copy the
+  donor's date: it sits outside `hdrl`) and is measured frame by frame; if not a single frame is
+  sound, it is not delivered. It **always comes out PARCIAL** (the header is borrowed) and the
+  detail names the donor.
 
 ## 5. Implementation
 
@@ -306,6 +318,7 @@ $$e(f) = \begin{cases}
 | FAT / exFAT | `core/sistema_archivos.py:Volumen`, `_fusionar_fats`, `_cargar_tramos`, `mapa_bits`, `VistaCadena` |
 | Detection and measurement | `core/firmas.py:detectar_tipo`, `medir`, `tam_*` |
 | Orchestration | `core/recuperacion.py:recuperar`, `_zonas`, `_buscar`, `_tam_contiguo`, `_procesar`, `_validar` |
+| AVI without a header | `core/avi_sin_cabecera.py:leer_donante`, `buscar`, `escribir`; `core/recuperacion.py:_sin_cabecera` |
 | Complete job (copy → recovery, resumption, notes to the user) | `servicio/trabajos.py:trabajo_recuperar`, `_copia_a_medias` |
 
 Safety invariants of the code: the source is always opened in `'rb'` (`_abrir_origen`) and the
@@ -334,6 +347,7 @@ on the $n$-th attempt), slow zones, and disconnection after $n$ reads.
 | `tests/test_reensamblar_jpeg.py` | 10 ✔ | 15 s | Q3: photos in pieces on a formatted card (no FAT or directory) reassembled by their content, with EXIF, with intervals shorter than one row, without RST (sequential method) and with pieces that start without a marker; a different photo is not accepted as good and photos with the same tables are not mixed; the measurement does not skip over another photo's header |
 | `tests/test_exfat.py` | 45 ✔ | 0.8 s | Q2: exFAT geometry and checksum, allocation bitmap, `NoFatChain`, long names, deleted entries, FAT1/FAT2 merge, `enlace_sospechoso`, geometry of the real card |
 | `tests/test_rescate_fotos.py` | 23 ✔ | 4.3 s | Q4: % and height of the damage, previews, rebuilt header |
+| `tests/test_avi_sin_cabecera.py` | 4 ✔ | 0.8 s | Q3–Q4: an MJPEG AVI without a header is put together with another one's from the card, all its frames sound and PARCIAL; with no donor, a donor of another resolution or less than a second of frames, nothing is made up |
 | `tests/test_hallazgos_motor.py` | 24 ✔ | 7.8 s | Q3–Q4: findings from an adversarial review (video with a destroyed middle, concatenated MP4s, PNG with a flipped height, flipped bits in the boot sector…) |
 | `tests/test_revision.py` | 17 ✔ | 7.6 s | Q1–Q4: remaining time, old logs, reformatted exFAT, rows for lost files |
 | **Total** | **185 ✔** | | |
@@ -472,6 +486,11 @@ The four detectors tried confuse these mixes with real photos (details in E4).
   algorithm handling all of them at once is used, and whatever passes the checks comes out OK.
   Without them, a sequential method, photo by photo, whose result comes out PARCIAL with a
   warning (nothing confirms each join). Whatever does not come out stays PARCIAL (the top part).
+- **AVI without a header:** a healthy AVI from the same camera must be on the card, and only
+  contiguous runs are put together: if the recording was left in loose pieces, each piece longer
+  than a second comes out separately. Outside MJPEG it only checks that the streams fit and that
+  the video decodes. On the real card from the Nikon camera in this case it put together the cut
+  recording that had been assembled the same way by hand (2:12, 2 damaged frames out of 3,974).
 - **Validators:** OK depends on Pillow and ffmpeg. For video that is not MJPEG, the count of
   damaged frames is approximate and on the low side (`docs/DISENO.md`). CR3 has no validator.
 - **Performance:** the search runs in a single thread. Times were measured on a single machine

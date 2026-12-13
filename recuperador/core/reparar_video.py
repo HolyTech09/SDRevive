@@ -506,6 +506,67 @@ class _Avi:
                                              self.flujos[v]["manejador"].lower())
 
 
+def _flujos_hdrl(hdrl: bytes) -> Optional[tuple[list[dict], int, float, bool]]:
+    """Flujos de la lista hdrl de un AVI: (flujos, cuadros segun la cabecera, fps, con indx)."""
+    flujos: list[dict] = []
+    usec = total = total_odml = 0
+    indx = False
+    fin = len(hdrl)
+    p = 12
+    while p + 8 <= fin:
+        cc = hdrl[p:p + 4]
+        sz = struct.unpack_from("<I", hdrl, p + 4)[0]
+        if cc == b"avih" and sz >= 24:
+            usec, total = struct.unpack_from("<I", hdrl, p + 8)[0], struct.unpack_from("<I", hdrl, p + 24)[0]
+        elif cc == b"LIST" and hdrl[p + 8:p + 12] == b"strl":
+            q, qf = p + 12, min(fin, p + 8 + sz)
+            fl = None
+            while q + 8 <= qf:
+                c2 = hdrl[q:q + 4]
+                s2 = struct.unpack_from("<I", hdrl, q + 4)[0]
+                if c2 == b"strh" and s2 >= 48:
+                    d = q + 8
+                    fl = {"tipo": hdrl[d:d + 4], "manejador": hdrl[d + 4:d + 8],
+                          "escala": struct.unpack_from("<I", hdrl, d + 20)[0],
+                          "ritmo": struct.unpack_from("<I", hdrl, d + 24)[0],
+                          "longitud": struct.unpack_from("<I", hdrl, d + 32)[0],
+                          "tam_muestra": struct.unpack_from("<I", hdrl, d + 44)[0],
+                          "compresion": b"", "alineacion": 1}
+                    flujos.append(fl)
+                elif c2 == b"strf" and fl is not None:
+                    d = q + 8
+                    if fl["tipo"] == b"vids" and s2 >= 20:
+                        fl["compresion"] = hdrl[d + 16:d + 20]
+                        fl["ancho"] = abs(struct.unpack_from("<i", hdrl, d + 4)[0])
+                        fl["alto"] = abs(struct.unpack_from("<i", hdrl, d + 8)[0])
+                    elif fl["tipo"] == b"auds" and s2 >= 14:
+                        fl["formato"] = struct.unpack_from("<H", hdrl, d)[0]
+                        fl["alineacion"] = max(1, struct.unpack_from("<H", hdrl, d + 12)[0])
+                elif c2 == b"indx":
+                    indx = True
+                q += 8 + s2 + (s2 & 1)
+        elif cc == b"LIST" and hdrl[p + 8:p + 12] == b"odml":
+            d = hdrl.find(b"dmlh", p + 12, min(fin, p + 8 + sz))
+            if d >= 0 and d + 12 <= fin:
+                total_odml = struct.unpack_from("<I", hdrl, d + 8)[0]
+        p += 8 + sz + (sz & 1)
+    if not flujos:
+        return None
+    fps = 0.0
+    cuadros_cab = max(total, total_odml)
+    for fl in flujos:
+        if fl["tipo"] == b"vids":
+            if fl["escala"] and fl["ritmo"]:
+                fps = fl["ritmo"] / fl["escala"]
+            cuadros_cab = max(cuadros_cab, fl["longitud"])
+            break
+    if not (0.5 <= fps <= 1000):
+        fps = 1e6 / usec if usec and 0.5 <= 1e6 / usec <= 1000 else 30.0
+    if cuadros_cab > 100_000_000:
+        cuadros_cab = 0
+    return flujos, cuadros_cab, fps, indx
+
+
 def _leer_avi(ruta: Path) -> Optional[_Avi]:
     """Lee la cabecera del AVI y comprueba si esta cortado o sin indice."""
     tam = ruta.stat().st_size
@@ -532,62 +593,10 @@ def _leer_avi(ruta: Path) -> Optional[_Avi]:
             p += 8 + sz + (sz & 1)
         if hdrl is None or movi_pos is None:
             return None
-        flujos: list[dict] = []
-        usec = total = total_odml = 0
-        indx = False
-        fin = len(hdrl)
-        p = 12
-        while p + 8 <= fin:
-            cc = hdrl[p:p + 4]
-            sz = struct.unpack_from("<I", hdrl, p + 4)[0]
-            if cc == b"avih" and sz >= 24:
-                usec, total = struct.unpack_from("<I", hdrl, p + 8)[0], struct.unpack_from("<I", hdrl, p + 24)[0]
-            elif cc == b"LIST" and hdrl[p + 8:p + 12] == b"strl":
-                q, qf = p + 12, min(fin, p + 8 + sz)
-                fl = None
-                while q + 8 <= qf:
-                    c2 = hdrl[q:q + 4]
-                    s2 = struct.unpack_from("<I", hdrl, q + 4)[0]
-                    if c2 == b"strh" and s2 >= 48:
-                        d = q + 8
-                        fl = {"tipo": hdrl[d:d + 4], "manejador": hdrl[d + 4:d + 8],
-                              "escala": struct.unpack_from("<I", hdrl, d + 20)[0],
-                              "ritmo": struct.unpack_from("<I", hdrl, d + 24)[0],
-                              "longitud": struct.unpack_from("<I", hdrl, d + 32)[0],
-                              "tam_muestra": struct.unpack_from("<I", hdrl, d + 44)[0],
-                              "compresion": b"", "alineacion": 1}
-                        flujos.append(fl)
-                    elif c2 == b"strf" and fl is not None:
-                        d = q + 8
-                        if fl["tipo"] == b"vids" and s2 >= 20:
-                            fl["compresion"] = hdrl[d + 16:d + 20]
-                            fl["ancho"] = abs(struct.unpack_from("<i", hdrl, d + 4)[0])
-                            fl["alto"] = abs(struct.unpack_from("<i", hdrl, d + 8)[0])
-                        elif fl["tipo"] == b"auds" and s2 >= 14:
-                            fl["formato"] = struct.unpack_from("<H", hdrl, d)[0]
-                            fl["alineacion"] = max(1, struct.unpack_from("<H", hdrl, d + 12)[0])
-                    elif c2 == b"indx":
-                        indx = True
-                    q += 8 + s2 + (s2 & 1)
-            elif cc == b"LIST" and hdrl[p + 8:p + 12] == b"odml":
-                d = hdrl.find(b"dmlh", p + 12, min(fin, p + 8 + sz))
-                if d >= 0 and d + 12 <= fin:
-                    total_odml = struct.unpack_from("<I", hdrl, d + 8)[0]
-            p += 8 + sz + (sz & 1)
-        if not flujos:
+        leido = _flujos_hdrl(hdrl)
+        if leido is None:
             return None
-        fps = 0.0
-        cuadros_cab = max(total, total_odml)
-        for fl in flujos:
-            if fl["tipo"] == b"vids":
-                if fl["escala"] and fl["ritmo"]:
-                    fps = fl["ritmo"] / fl["escala"]
-                cuadros_cab = max(cuadros_cab, fl["longitud"])
-                break
-        if not (0.5 <= fps <= 1000):
-            fps = 1e6 / usec if usec and 0.5 <= 1e6 / usec <= 1000 else 30.0
-        if cuadros_cab > 100_000_000:
-            cuadros_cab = 0
+        flujos, cuadros_cab, fps, indx = leido
         # cortado / indice
         movi_fin = movi_pos + 8 + movi_tam
         truncado = movi_tam < 4 or movi_fin > tam

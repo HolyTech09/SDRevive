@@ -165,7 +165,9 @@ Only cards, USB sticks and external drives are listed; never the Windows disk or
   Nikon card, 116 photos and 7 videos recovered).
 - Truncated photos (it saves the part that remains), with garbage in front, or with a broken
   start.
-- Truncated AVI videos or AVIs without an index.
+- Truncated AVI videos or AVIs without an index, and those left without a start because the
+  camera cut out while recording: they are put together with the header of another healthy video
+  from the same card and come out as «Parcial», with no date of their own.
 - MP4/MOV that the camera or phone did not finish saving (missing the end, even if it was also cut
   off halfway). With another healthy video from the same camera, the result is exact and has
   sound. Without it, if the video is H.264 (the norm in phones and cameras), the program works out
