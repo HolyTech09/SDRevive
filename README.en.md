@@ -99,13 +99,12 @@ hours.
   blurry in a single frame (signs, faces that move little). It takes about 100 times the video's
   duration with a GTX 1650 (one minute ≈ a good hour and a half); it is worth it for short,
   important clips.
-- *Limpiar sonido* (Clean sound): removes hiss, clicks and hum, and evens out the volume. If the
-  camera recorded the sound at low quality (8 to 16 kHz, muffled like a telephone), it also gives
-  it back approximate treble: computed by copying upwards the highest part that was actually
-  recorded, following the shape of each instant (the "s" sounds and the ambience come through,
-  vowels do not become shrill). They are not the original treble, which was never recorded, and it
-  says so. In `reparado/ejemplo_mejorar/` there is `comparacion_agudos_nikon.wav`: 15 s from a
-  Nikon camera without and then with treble.
+- *Limpiar sonido* (Clean sound): removes hiss, clicks and hum, and evens out the volume.
+- *Inventar agudos* (Invent treble; off unless asked for): if the camera recorded the sound at
+  low quality (8 to 16 kHz, muffled like a telephone), it adds soft approximate treble by copying
+  upwards the highest part that was actually recorded; it adds nothing in pauses. It is not the
+  original treble, which was never recorded, and it says so. A first, stronger version sounded
+  overdone on a real video; try it on a short stretch first.
 
 The result comes out as MP4 (H.264, high-definition colours) with AAC sound at 48 kHz. If there
 is an NVIDIA, AMD or Intel graphics card it is used for compression, which is much faster in 4K.

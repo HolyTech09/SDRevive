@@ -10,16 +10,22 @@ Many old cameras and phones record sound at an 8–16 kHz sampling rate. That le
 above 4–8 kHz: voices sound "like a telephone" and consonants (s, f, t) get lost.
 We restore that band with a **spectral replication** in the style of SBR (*Spectral Band Replication*):
 
-1. The highest octave that does exist is copied upward, octave by octave, up to 14 kHz.
+1. The highest octave that does exist is copied upward, octave by octave, up to 10 kHz.
 2. Each copy is attenuated with the slope the original spectrum had, without letting it rise.
-3. On top of that, a fixed roll-off of −12 dB per octave is applied.
+3. On top of that, a fixed roll-off of −24 dB per octave is applied.
+4. Nothing is invented in pauses (30 dB or more below the loud voice).
+
+The first version (−12 dB per octave, up to 14 kHz, no gate) sounded exaggerated when listened to
+on a real video: the invented treble sat at −12 dB from what was recorded, with voice and in pauses
+alike. The current version lowers it by about 10 dB (experiment E5), and in «Mejorar» (Enhance) it is
+**off unless requested**.
 
 We compare against ffmpeg's harmonic exciter (`aexciter`). We measure the frame-by-frame
 correlation between the reconstructed 4–8 kHz energy and that of the full-band original:
 
 | Method | Correlation |
 |---|---|
-| Replication | 0.89 |
+| Replication (current) | 0.87 |
 | `aexciter` | −0.78 |
 
 The correlation of `aexciter` is negative: its treble moves opposite to the voice.
@@ -43,7 +49,7 @@ Given `y_b(t)`, the band-limited version (≤ `B` Hz) of an unknown signal `y(t)
 `ŷ(t)` with two conditions:
 
 1. **Consistency:** `ŷ` filtered to `B` must equal `y_b`. The band that does exist is not touched.
-2. **Plausibility:** the energy of `ŷ` in `(B, 14 kHz]` must follow that of the original over time,
+2. **Plausibility:** the energy of `ŷ` in `(B, 10 kHz]` must follow that of the original over time,
    rising on consonants and falling in silences, without adding constant hiss.
 
 The problem is ill-posed: many `y` share the same `y_b`. Any solution is an
@@ -51,9 +57,9 @@ The problem is ill-posed: many `y` share the same `y_b`. Any solution is an
 
 ### 1.3 Contributions
 
-1. A simple band replication without learning, calibrated with two numbers (slope cap
-   and roll-off per octave) that were chosen by measuring with synthetic speech and with a real video from an
-   old camera.
+1. A simple band replication without learning, with three parameters (slope cap,
+   roll-off per octave and pause gate) chosen by measuring with synthetic speech and with three real
+   videos from an old camera, and corrected after listening to them.
 2. A metric that does distinguish methods (the correlation of the energy envelope in 4–8 kHz) and
    the evidence of why the usual one (LSD) does not work in this case.
 3. Integration into the video enhancement flow: classic and AI modes, by segments, cancellable and with
@@ -75,8 +81,10 @@ The problem is ill-posed: many `y` share the same `y_b`. Any solution is an
 ### 3.1 When it is applied
 
 `agudos.hace_falta(f)` is true if the sound's sampling rate is ≤ 16 kHz, that
-is, if everything above 8 kHz or less is missing. It is only applied if the user left
-«Limpiar el sonido» (Clean up the sound) enabled. The interface mentions the treble on that same switch.
+is, if everything above 8 kHz or less is missing. It is only applied if the user asks for it
+with the «Inventar agudos» (Invent treble) switch (`OpcionesMejora.agudos`, off by default), which
+appears under «Sonido» (Sound) when the sound is 16 kHz or less and «Limpiar el sonido» (Clean up
+the sound) is enabled.
 
 ### 3.2 Algorithm
 
@@ -89,10 +97,13 @@ k_1 ← bin(nyq_o / 2)        // one octave below
 E_alta ← mean energy of |Y| in [k_1, k_o)
 E_baja ← mean energy of |Y| in [k_1/2, k_1)
 pend ← min(1, sqrt(E_alta / E_baja))
-for octave j = 1, 2, … while nyq_o·2^(j−1) < 14000:
-     destino ← [k_o·2^(j−1), k_o·2^j) ∩ [0, bin(14000))
+L      ← 10·log10(E_alta + E_baja)              // frame level
+L_voz  ← 95th percentile of L over the whole sound  // the loud voice (first pass)
+abre   ← clip((L − (L_voz − 30)) / 12, 0, 1)    // 0 in pauses, 1 from −18 dB
+for octave j = 1, 2, … while nyq_o·2^(j−1) < 10000:
+     destino ← [k_o·2^(j−1), k_o·2^j) ∩ [0, bin(10000))
      origen  ← [k_1, k_o) stretched to the width of destino
-     g_j     ← pend^j · 10^(−12·j/20)
+     g_j     ← abre · pend^j · 10^(−24·j/20)
      Y[destino] ← g_j · Y[origen]     // magnitude and phase copied
 ŷ ← ISTFT(Y);   ŷ[≤ nyq_o] ← y[≤ nyq_o]   // the original band is not touched
 ```
@@ -103,6 +114,13 @@ Notes:
   between frames stay below the audible threshold for speech. This was not measured with listeners.
 - **Cap `pend ≤ 1`.** If the high octave has more energy than the one below (noise or hiss), the
   copy cannot amplify.
+- **Gate on the frame level, not on the band being copied.** Measuring only `E_alta` closed
+  the gate precisely on the consonants: in the synthetic speech the "s" sounds have less energy in
+  2–4 kHz than the vowels, and the correlation dropped from 0.87 to 0.44. With the level of everything recorded
+  and the cut at −30 dB, the consonants (about −14 dB) pass through whole. With −24 dB the correlation
+  dropped to 0.76.
+- **The voice level is taken from the whole sound.** `preparar` does a first pass that only
+  decodes and measures; that way the 10 s blocks use the same level and the joins are not noticeable.
 - **In blocks.** The signal is cut into 10 s blocks with a 2048-sample margin on each side.
   Each block is processed and the margin is trimmed. The maximum difference versus processing everything
   at once was 3·10⁻⁵ (test `test_por_bloques_igual_que_entero`). Memory is bounded to
@@ -110,20 +128,21 @@ Notes:
 
 ### 3.3 Complexity
 
-`O(N log n)` due to the STFT. The real 25-minute video used for calibration, with
-8 kHz sound, took **77 s** in total. That time includes decoding with ffmpeg, processing and writing the
-WAV.
+`O(N log n)` due to the STFT. With the previous version, a real 25-minute video with
+8 kHz sound took **77 s** in total (decoding with ffmpeg, processing and writing the WAV). The current
+version decodes the sound twice (the first pass only measures); that extra time was not measured.
 
 ## 4. Implementation
 
 | Piece | Where |
 |---|---|
 | Algorithm | `recuperador/core/agudos.py: extender` |
-| Condition | `agudos.py: hace_falta` |
+| Condition | `agudos.py: hace_falta` and `OpcionesMejora.agudos` |
+| Voice level for the gate | `agudos.py: nivel_voz` (and the first pass of `preparar`) |
 | ffmpeg → f32le at 48 kHz → blocks → 16-bit WAV; cancellable | `agudos.py: preparar` |
 | Classic mode: `-i sonido.wav -map 0:v:0 -map 1:a:0` | `recuperador/core/mejorar.py` |
 | AI mode: `mejorar(..., sonido=)` with `-map 1:a:0 -shortest` | `recuperador/core/mejorar_ia.py` |
-| Notice in the interface | `interfaz/src/Mejorar.tsx` (Sound switch) |
+| Switch in the interface | `interfaz/src/secciones/Mejorar.tsx` («Inventar agudos») |
 
 If only a segment of the video is enhanced, the sound is prepared with the same `-ss/-t`
 (`args_tramo(op)`), so picture and sound stay aligned.
@@ -154,8 +173,9 @@ The chosen metric is the Pearson correlation, over 20 ms frames, between the ene
 - **Synthetic** (`tests/test_agudos.py:_voz`): a speech-like signal with vowels (harmonics of
   120 Hz) and friction bursts in 4–10 kHz that act as "consonants". It is converted to 8 kHz and
   reconstructed.
-- **Real:** a 25-minute video recorded by an old compact camera, with sound at 8 kHz. It is not
-  published (personal content); it was used only for listening and measuring per-band levels.
+- **Real:** three videos from a Nikon compact camera (640×480, 8 kHz 8-bit sound; 1:35,
+  22 and 25 minutes). They are not published (personal content); they were used for listening and
+  measuring per-band levels (experiment E5, `experimentos/agudos/`).
 
 ### 5.4 Results
 
@@ -165,12 +185,26 @@ The chosen metric is the Pearson correlation, over 20 ms frames, between the ene
 | `aexciter` | **−0.78** | Treble that follows the vowels |
 | Replication without roll-off, uncapped `pend` | 0.96 | 8–14 kHz at −12 dB relative to 1–4 kHz: audible **hiss** |
 | Replication with cap `pend ≤ 0.7` | 0.34 | Dull treble |
-| **Final replication** (cap 1.0; −12 dB/oct) | **0.89** | 4–8 kHz at −11 dB and 8–14 kHz at −20 dB relative to 1–4 kHz; no hiss |
+| Previous replication (cap 1.0; −12 dB/oct; up to 14 kHz) | 0.89 | 4–8 kHz at −11 dB and 8–14 kHz at −20 dB relative to 1–4 kHz. When later listened to on a whole video: **exaggerated** |
+| **Current replication** (cap 1.0; −24 dB/oct; up to 10 kHz; gate at −30 dB) | **0.87** | 4–8 kHz at −21 dB; nothing above 10 kHz |
+
+Experiment E5 (`experimentos/agudos/resultados/e5_niveles.csv`), three real videos, first
+300 s of each. dB relative to 1–3.8 kHz, except the last column, which compares the hiss in
+pauses with the voice:
+
+| Version | 4–8 kHz with voice | 8–14 kHz with voice | 4–8 kHz in pauses | Pause hiss versus voice |
+|---|---|---|---|---|
+| Previous | −11.3 to −12.0 | −20.1 to −21.0 | −11.3 to −12.9 | −22.0 to −32.0 |
+| Current | −20.8 to −21.5 | −41.0 to −41.8 | −21.5 to −24.3 | −31.4 to −43.6 |
+
+In these videos the pauses have ambient noise and almost never drop 30 dB below the voice:
+what lowers the hiss most is the −24 dB roll-off, not the gate. The gate acts in
+true silences (test `test_en_las_pausas_no_inventa_siseo`).
 
 In AI mode, with 8 kHz sound, the reconstructed band ended up at −25.8 dB. There is treble, but more
 subtle, because the AI flow recompresses the sound.
 
-Automated tests (`tests/test_agudos.py`, 6 cases):
+Automated tests (`tests/test_agudos.py`, 9 cases):
 
 ```
 python -m pytest -q tests/test_agudos.py
@@ -181,8 +215,12 @@ python -m pytest -q tests/test_agudos.py
 2. Processing in blocks gives the same as processing the whole signal.
 3. A video without sound does not fail.
 4. `hace_falta` is true up to 16 kHz and false above.
-5. The full enhancement flow with an 8 kHz video produces treble.
-6. When enhancing a segment, the sound lasts as long as the segment.
+5. The full enhancement flow with an 8 kHz video produces treble when requested.
+6. If not requested, none is invented (although the sound is still cleaned up).
+7. In a pause with background noise, after the voice, 4–8 kHz stays more than 15 dB lower than with voice.
+8. With voice, the invented 4–8 kHz stays at least 18 dB below 1–3.8 kHz and there is nothing above
+   10 kHz.
+9. When enhancing a segment, the sound lasts as long as the segment.
 
 ## 6. Discussion
 
@@ -197,7 +235,13 @@ python -m pytest -q tests/test_agudos.py
    exchange for removing the hiss.
 3. **The slope cap set too low** (0.7) dulled the consonants: correlation of 0.34.
    All that is needed is that the copy does not amplify (cap 1.0).
-4. **Integration details.** The bundled ffmpeg does not include `soxr`, so the
+4. **Calibrating with a rule of thumb instead of with ears.** The previous version left 4–8 kHz at
+   −11 dB from 1–4 kHz because "that is what natural speech is like". Listened to on a whole video, it
+   sounded exaggerated: in an 8-bit recording the octave being copied is largely noise, and the
+   copy turned it into hiss, in the pauses too (−12 dB, the same as with voice). *Lesson:*
+   a number resembling that of natural speech says nothing about how it sounds; the whole result has
+   to be listened to, and anything invented stays off unless requested.
+5. **Integration details.** The bundled ffmpeg does not include `soxr`, so the
    default resampler is used with `filter_size=64`. The cancellation token is not callable;
    `cancel.comprobar()` is used.
 
@@ -212,7 +256,7 @@ python -m pytest -q tests/test_agudos.py
 
 - The original band is not touched (consistency, §1.2).
 - No network, no weights to download and no GPU.
-- Two parameters, each one justified by a measurement.
+- Three parameters, each one justified by a measurement; the level was also corrected after listening.
 
 ### 6.4 Discarded paths and variants
 
@@ -223,8 +267,9 @@ python -m pytest -q tests/test_agudos.py
 
 ## 7. Threats to validity
 
-- **A single real case** and no listening test (MUSHRA or similar). The perceptual
-  claims ("no hiss") come from a single listener.
+- **Three real videos from a single camera** and no listening test (MUSHRA or similar). The
+  perceptual claims ("exaggerated") come from a single listener. That the current version sounds
+  better has not been measured with listeners; that is why it stays off unless requested.
 - **A single synthetic signal** for the correlation. Music, wind noise or multiple voices were not
   measured.
 - The correlation measures the shape of the envelope, not the timbre.

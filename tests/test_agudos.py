@@ -75,6 +75,28 @@ def test_los_agudos_siguen_a_las_consonantes():
     assert np.allclose(_banda(Sc[:k], 50, 3800), _banda(Sa[:k], 50, 3800), rtol=0.02)
 
 
+def test_en_las_pausas_no_inventa_siseo():
+    """Voz y después una pausa con el ruido de fondo de la cámara: arriba de 4 kHz, la pausa queda
+    muy por debajo de la voz (antes recibía casi los mismos agudos: un siseo constante)."""
+    x = _voz(4)
+    ruido = np.random.default_rng(2).standard_normal(len(x)).astype(np.float32) * 0.003
+    apagado = _a_8k(np.concatenate([x, ruido]))
+    con = agudos.extender(apagado, SR, 4000)
+    mitad = len(x)
+    rel = lambda s: 10 * np.log10(_banda(_espectro(s), 4200, 8000).sum()          # noqa: E731
+                                  / _banda(_espectro(s), 1000, 3800).sum())
+    voz, pausa = rel(con[:mitad]), rel(con[mitad + 4096:])
+    assert pausa < voz - 15
+
+
+def test_los_agudos_quedan_suaves():
+    """Con voz, 4-8 kHz inventado queda al menos 18 dB por debajo de 1-3.8 kHz (antes, ~−12 dB)."""
+    apagado = _a_8k(_voz())
+    S = _espectro(agudos.extender(apagado, SR, 4000))
+    assert 10 * np.log10(_banda(S, 4200, 8000).sum() / _banda(S, 1000, 3800).sum()) < -18
+    assert _banda(S, 10500, 20000).sum() < 1e-4 * _banda(S, 1000, 3800).sum()      # nada sobre 10 kHz
+
+
 def test_por_bloques_da_lo_mismo_que_entero(tmp_path):
     src = tmp_path / "ruido8k.wav"
     subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "anoisesrc=c=pink:r=8000:a=0.3:d=23",
@@ -121,15 +143,26 @@ def _nivel_agudos(ruta: Path) -> float:
 
 def test_mejorar_devuelve_agudos_al_sonido_de_8k(tmp_path):
     src = _video_8k(tmp_path / "camara.avi")
-    r = mj.mejorar_video(src, tmp_path / "out", mj.OpcionesMejora(resolucion="igual", limpiar_imagen=False))
+    r = mj.mejorar_video(src, tmp_path / "out", mj.OpcionesMejora(resolucion="igual", limpiar_imagen=False,
+                                                                      agudos=True))
     assert r.estado == OK, r.detalle
     assert "agudos aproximados" in r.detalle and "8 kHz" in r.detalle
-    assert _nivel_agudos(Path(r.salida)) > -40
+    assert _nivel_agudos(Path(r.salida)) > -45
     # sin limpiar el sonido se deja como estaba: sin agudos inventados ni el aviso
     r2 = mj.mejorar_video(src, tmp_path / "out2", mj.OpcionesMejora(resolucion="igual", limpiar_imagen=False,
                                                                         limpiar_sonido=False))
     assert r2.estado == OK and "agudos" not in r2.detalle
     assert _nivel_agudos(Path(r2.salida)) < -50
+
+
+def test_mejorar_no_inventa_agudos_si_no_se_piden(tmp_path):
+    """Escuchados en un video real, los agudos inventados sonaban exagerados: van solo si se piden."""
+    src = _video_8k(tmp_path / "camara.avi")
+    assert mj.OpcionesMejora().agudos is False
+    r = mj.mejorar_video(src, tmp_path / "out", mj.OpcionesMejora(resolucion="igual", limpiar_imagen=False))
+    assert r.estado == OK, r.detalle
+    assert "agudos" not in r.detalle and "volumen" in r.detalle      # el sonido sí se limpió
+    assert _nivel_agudos(Path(r.salida)) < -50
 
 
 def test_mejorar_un_tramo_con_agudos_dura_el_tramo(tmp_path):

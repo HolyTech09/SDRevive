@@ -12,8 +12,8 @@ Dos maneras de agrandar la imagen:
     seguidos: recupera rasgos borrosos en un solo cuadro. Unas 11 veces mas lenta que "ia" (×100 la duracion con una GTX 1650).
 
 El sonido (si se pide): quita chasquidos, zumbido grave y ruido de fondo, y deja el volumen
-parejo. Si la camara grabo con poca frecuencia (8-16 kHz: sonido apagado, de telefono), le
-devuelve agudos aproximados (core/agudos.py): no son los que se perdieron, pero suenan creibles.
+parejo. Si la camara grabo con poca frecuencia (8-16 kHz: sonido apagado, de telefono) y se pide
+aparte, le devuelve agudos aproximados (core/agudos.py): no son los que se perdieron.
 """
 from __future__ import annotations
 
@@ -41,6 +41,7 @@ class OpcionesMejora:
     metodo: str = "clasico"           # "clasico" | "ia" | "ia_video"
     limpiar_imagen: bool = True       # quitar ruido, grano y bloques
     limpiar_sonido: bool = True       # quitar ruido de fondo y chasquidos, igualar volumen
+    agudos: bool = False              # inventar agudos aproximados al sonido de 8-16 kHz (solo si se pide)
     formato: str = "MP4"
     textura: float = 0.6              # solo IA: detalle fino del agrandado clasico que se devuelve
     inicio: Optional[float] = None    # segundos: mejorar solo un tramo del video (None = desde el principio)
@@ -248,7 +249,7 @@ def _resumen(v: _Video, op: OpcionesMejora, destino: tuple[int, int], gpu: bool)
         partes.append(f"Ya era de {v.ancho}×{v.alto}: no se agrandó.")
     if hecho:
         partes.append(hecho[0][0].upper() + "; ".join(hecho)[1:] + ".")
-    if v.acodec and op.limpiar_sonido and agudos.hace_falta(v.frecuencia):
+    if v.acodec and op.limpiar_sonido and op.agudos and agudos.hace_falta(v.frecuencia):
         partes.append(f"El sonido original es de {v.frecuencia / 1000:g} kHz (apagado, como de teléfono): se le "
                       "devolvieron agudos aproximados, calculados a partir del resto del sonido; no son los "
                       "que la cámara no grabó, pero suena más natural.")
@@ -299,7 +300,7 @@ def mejorar_video(ruta: Path, carpeta_salida: Path, opciones: Optional[OpcionesM
         gpu = bool(_codificador_gpu())
         fa = filtros_audio(v, op)
         sonido = None
-        if fa and op.limpiar_sonido and agudos.hace_falta(v.frecuencia):
+        if fa and op.limpiar_sonido and op.agudos and agudos.hace_falta(v.frecuencia):
             progreso(0.01, "Devolviendo agudos al sonido")
             wav = tmp / "sonido.wav"
             if agudos.preparar([*args_tramo(op), "-i", str(ruta)], fa, v.frecuencia, min(2, v.canales or 2),

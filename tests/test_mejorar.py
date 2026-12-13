@@ -75,7 +75,7 @@ def test_tamano_destino(ancho, alto, sar, res, esperado):
 def test_clasico_a_1080p_con_sonido_restaurado(tmp_path):
     original = _crear(tmp_path / "viejo.avi")
     antes = _md5(original)
-    r = mj.mejorar_video(original, tmp_path / "out", mj.OpcionesMejora(resolucion="1080p"))
+    r = mj.mejorar_video(original, tmp_path / "out", mj.OpcionesMejora(resolucion="1080p", agudos=True))
     assert r.estado == OK, r.detalle
     assert r.salida.name == "viejo_mejorado.mp4" and r.salida.parent == tmp_path / "out"
     i = _info(r.salida)

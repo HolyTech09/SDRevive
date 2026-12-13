@@ -30,6 +30,7 @@ export default function Mejorar({ arranque, visible, ocupada }:
   const [metodo, setMetodo] = useAjuste<OpcionesMejora["metodo"]>("mejorar/metodo", "clasico", g);
   const [limpiarImagen, setLimpiarImagen] = useAjuste("mejorar/limpiar_imagen", true, g);
   const [limpiarSonido, setLimpiarSonido] = useAjuste("mejorar/limpiar_sonido", true, g);
+  const [agudos, setAgudos] = useAjuste("mejorar/agudos", false, g);
   const [salida, setSalida] = useAjuste("mejorar/salida", "", g);
   const [clips, setClips] = useState<Clip[]>([]);
   const [actual, setActual] = useState(0);
@@ -41,8 +42,8 @@ export default function Mejorar({ arranque, visible, ocupada }:
 
   const opciones: OpcionesMejora = useMemo(() => ({
     resolucion, metodo: (metodo === "ia" && arranque.ia) || (metodo === "ia_video" && arranque.ia_video) ? "clasico" : metodo,
-    limpiar_imagen: limpiarImagen, limpiar_sonido: limpiarSonido,
-  }), [resolucion, metodo, limpiarImagen, limpiarSonido, arranque]);
+    limpiar_imagen: limpiarImagen, limpiar_sonido: limpiarSonido, agudos: limpiarSonido && agudos,
+  }), [resolucion, metodo, limpiarImagen, limpiarSonido, agudos, arranque]);
 
   const { trabajo, activo, empezar, cancelar, limpiar } = useTrabajo((e) => {
     if (e.tipo === "resultado") {
@@ -176,7 +177,9 @@ export default function Mejorar({ arranque, visible, ocupada }:
           </Grupo>
           <Grupo titulo="Limpiar">
             <Interruptor titulo="Imagen" detalle="Grano, ruido y rayas de entrelazado" activo={limpiarImagen} cambiar={setLimpiarImagen} />
-            {!soloFotos && <Interruptor titulo="Sonido" detalle={clip?.info?.sonido && clip.info.frecuencia <= 16000 ? "Siseo, chasquidos y zumbido; volumen parejo; le devuelve agudos (sonido apagado)" : "Siseo, chasquidos y zumbido; volumen parejo"} activo={limpiarSonido} cambiar={setLimpiarSonido} />}
+            {!soloFotos && <Interruptor titulo="Sonido" detalle="Siseo, chasquidos y zumbido; volumen parejo" activo={limpiarSonido} cambiar={setLimpiarSonido} />}
+            {!soloFotos && limpiarSonido && !!clip?.info?.sonido && clip.info.frecuencia <= 16000 &&
+              <Interruptor titulo="Inventar agudos" detalle={`El sonido es de ${clip.info.frecuencia / 1000} kHz (apagado). Agrega agudos aproximados, suaves; pruébalo antes en un tramo corto`} activo={agudos} cambiar={setAgudos} />}
           </Grupo>
           <Grupo titulo="Guardar en">
             <SelectorCarpeta ruta={salida} cambiar={setSalida} vacio="Carpeta para los mejorados" />

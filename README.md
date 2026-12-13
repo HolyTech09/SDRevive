@@ -96,12 +96,12 @@ marca un tramo: solo ese pedazo se mejora, y el archivo se llama, por ejemplo,
 - *IA de video (lenta)*: otra red (RealBasicVSR) que, en vez de mirar cada cuadro solo, junta
   lo que se ve en los cuadros vecinos: recupera rasgos que en un cuadro suelto están borrosos
   (letreros, caras que se mueven poco). Tarda unas 100 veces la duración del video con una GTX 1650 (un minuto ≈ hora y media larga); conviene para clips cortos e importantes.
-- *Limpiar sonido*: quita siseo, chasquidos y zumbido, e iguala el volumen. Si la cámara grabó
-  el sonido con poca calidad (8 a 16 kHz, apagado como de teléfono), además le devuelve agudos
-  aproximados: se calculan copiando hacia arriba lo más agudo que sí se grabó, con la forma de
-  cada instante (las «s» y el ambiente suenan, las vocales no se vuelven chillonas). No son los
-  agudos originales, que no se grabaron, y así se dice. En `reparado/ejemplo_mejorar/` está
-  `comparacion_agudos_nikon.wav`: 15 s de una cámara Nikon sin y luego con agudos.
+- *Limpiar sonido*: quita siseo, chasquidos y zumbido, e iguala el volumen.
+- *Inventar agudos* (apagado salvo que se pida): si la cámara grabó el sonido con poca calidad
+  (8 a 16 kHz, apagado como de teléfono), le agrega agudos aproximados y suaves, copiando hacia
+  arriba lo más agudo que sí se grabó; en las pausas no agrega nada. No son los agudos
+  originales, que no se grabaron, y así se dice. Una primera versión, más fuerte, sonó exagerada
+  en un video real; conviene probarlo antes en un tramo corto.
 
 El resultado sale en MP4 (H.264, colores de alta definición) con el sonido en AAC a 48 kHz.
 Si hay tarjeta gráfica NVIDIA, AMD o Intel se usa para comprimir, que en 4K es mucho más rápido.

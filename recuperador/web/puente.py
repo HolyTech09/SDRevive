@@ -256,7 +256,8 @@ class Api:
         o = o or {}
         return OpcionesMejora(resolucion=str(o.get("resolucion", "4K")), metodo=str(o.get("metodo", "clasico")),
                               limpiar_imagen=bool(o.get("limpiar_imagen", True)),
-                              limpiar_sonido=bool(o.get("limpiar_sonido", True)), formato=str(o.get("formato", "MP4")))
+                              limpiar_sonido=bool(o.get("limpiar_sonido", True)),
+                              agudos=bool(o.get("agudos", False)), formato=str(o.get("formato", "MP4")))
 
     # ------------------------------------------------------------ trabajos
     def ocupado(self) -> bool:

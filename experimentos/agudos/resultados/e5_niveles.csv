@@ -1,0 +1,7 @@
+video,frecuencia_hz,version,voz_4_8k_db,voz_8_14k_db,pausa_4_8k_db,pausa_8_14k_db,pausa_4_8k_vs_voz_db
+video_1,8000,anterior,-12.0,-21.0,-12.9,-22.4,-22.0
+video_1,8000,actual,-21.5,-41.8,-22.3,-43.2,-31.4
+video_2,8000,anterior,-11.3,-20.1,-11.3,-20.3,-27.7
+video_2,8000,actual,-20.8,-41.0,-21.5,-42.1,-38.0
+video_3,8000,anterior,-11.9,-20.9,-12.8,-22.0,-32.0
+video_3,8000,actual,-21.3,-41.8,-24.3,-45.0,-43.6

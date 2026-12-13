@@ -20,6 +20,8 @@ export interface InfoVideo {
 export interface OpcionesMejora {
   resolucion: "igual" | "1080p" | "4K"; metodo: "clasico" | "ia" | "ia_video";
   limpiar_imagen: boolean; limpiar_sonido: boolean;
+  /** inventar agudos aproximados al sonido de 8-16 kHz (apagado por defecto) */
+  agudos: boolean;
 }
 export interface Vista {
   ok: boolean; mensaje?: string; antes?: string; despues?: string; ancho?: number; alto?: number;
