@@ -285,6 +285,25 @@ def trabajo_convertir(ctx: Contexto, rutas: Sequence[Path], salida: Path, format
         ctx.resultado(res)
 
 
+def trabajo_sonido(ctx: Contexto, rutas: Sequence[Path], salida: Path, opciones) -> None:
+    """Saca o arregla el sonido de cada archivo (core/sonido.py)."""
+    salida = Path(salida)
+    salida.mkdir(parents=True, exist_ok=True)
+    sonido = _motor("sonido")
+    total = max(1, len(rutas))
+    for i, ruta in enumerate(rutas):
+        ctx.cancel.comprobar()
+        ruta = Path(ruta)
+        tramo = ctx.tramo(i / total, (i + 1) / total, f"{ruta.name} ({i + 1} de {total}): ")
+        try:
+            res = sonido.procesar(ruta, salida, opciones, progreso=tramo, cancel=ctx.cancel)
+        except Cancelado:
+            raise
+        except Exception as e:
+            res = ResultadoArchivo(str(ruta), None, _tipo_de(ruta), FALLO, f"No se pudo sacar el sonido: {e}")
+        ctx.resultado(res)
+
+
 def trabajo_diagnosticar(ctx: Contexto, rutas: Sequence[Path]) -> int:
     """Emite (ruta, Diagnostico | None, error | None) por cada archivo.
 

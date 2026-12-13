@@ -16,6 +16,7 @@ How each part works, how it was tested and what did not work.
 | 7 | [Research agenda with optimization](07_optimization_agenda.md) | Problems as integer programming (Gurobi); E1 (JPEG reassembly) and E3 (segmentation of the `mdat`) done |
 | 8 | [Reassembly without markers that tie the pieces together](08_reassembly_without_markers.md) | Pieces that start without a marker, photos without RST (sequential method) and splice verification |
 | 9 | [Card care](09_card_care.md) | Check, write test (fake, worn-out, slow cards), fix, remove read-only and format, always after copying the card |
+| 10 | [Sound](10_sound.md) | Take the sound out (16-bit WAV, as is, MP3, M4A, FLAC) and fix it for editors; broken-index warning |
 
 ## Format of each article
 

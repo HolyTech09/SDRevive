@@ -22,7 +22,7 @@ TIPOS_VIDEO = set(_diagnostico.FIRMAS_VIDEO) | {
     "M4V", "M2TS", "MPG", "MPEG", "WMV", "FLV", "VOB",
 }
 
-TIPOS_SONIDO = set(_diagnostico.FIRMAS_SONIDO) | {"MP3", "AAC", "OGG", "FLAC", "WMA"}
+TIPOS_SONIDO = set(_diagnostico.FIRMAS_SONIDO) | {"MP3", "AAC", "OGG", "FLAC", "WMA", "OPUS", "AC3", "EAC3", "AMR", "MKA"}
 
 # Listas del contrato (docs/DISENO.md). Se copian aqui para poder llenar los
 # selectores sin cargar los motores al abrir la ventana.
@@ -221,7 +221,8 @@ def resumen(resultados: Iterable[ResultadoArchivo], raiz: str = "recuperad") -> 
     salvados = [r for r in resultados if r.estado in (OK, PARCIAL)]
     fotos = sum(1 for r in salvados if clase_de(r.tipo) == "foto")
     videos = sum(1 for r in salvados if clase_de(r.tipo) == "video")
-    otros = len(salvados) - fotos - videos
+    sonidos = sum(1 for r in salvados if (r.tipo or "").upper() in TIPOS_SONIDO)
+    otros = len(salvados) - fotos - videos - sonidos
     parciales = sum(1 for r in resultados if r.estado == PARCIAL)
     fallos = sum(1 for r in resultados if r.estado == FALLO)
 
@@ -233,6 +234,8 @@ def resumen(resultados: Iterable[ResultadoArchivo], raiz: str = "recuperad") -> 
             partes.append(f"{fotos} foto{'s' if fotos != 1 else ''}")
         if videos:
             partes.append(f"{videos} video{'s' if videos != 1 else ''}")
+        if sonidos:
+            partes.append(f"{sonidos} sonido{'s' if sonidos != 1 else ''}")
         if otros:
             partes.append(f"{otros} archivo{'s' if otros != 1 else ''} de otro tipo")
         total = len(salvados)

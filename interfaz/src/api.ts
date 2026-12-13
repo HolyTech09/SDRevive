@@ -52,7 +52,7 @@ export interface Api {
   arranque(): Promise<Arranque>;
   guardar_ajuste(clave: string, valor: unknown): Promise<boolean>;
   elegir_carpeta(inicial?: string): Promise<string | null>;
-  elegir_archivos(clase?: "video" | "foto" | "todo" | "imagen_disco", varios?: boolean): Promise<string[]>;
+  elegir_archivos(clase?: "video" | "foto" | "todo" | "imagen_disco" | "sonido", varios?: boolean): Promise<string[]>;
   expandir(rutas: string[]): Promise<Archivo[]>;
   espacio_libre(carpeta: string): Promise<number>;
   abrir(ruta: string): Promise<boolean>;

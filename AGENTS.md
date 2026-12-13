@@ -6,14 +6,14 @@ For any coding agent working in this repository (Claude Code, Codex, Copilot, Cu
 ## What this is
 
 SDRevive: a Windows desktop app (Python + pywebview, React UI) that rescues photos and
-videos from damaged SD cards, checks and repairs the cards themselves, repairs files that do not open, converts them and enhances old
+videos from damaged SD cards, checks and repairs the cards themselves, repairs files that do not open, converts them, takes their sound out and enhances old
 video. Overview: [README.en.md](README.en.md). How each part works and how it was measured:
 [docs/en/README.md](docs/en/README.md) (Spanish originals in `docs/articulos/`).
 
 | Path | What |
 |---|---|
-| `recuperador/core/` | Engine: card imaging (`discos`), file systems (`sistema_archivos`), carving and recovery (`recuperacion`, `firmas`), JPEG reassembly (`reensamblar_jpeg`), JPEG/video repair, enhancement, card check and repair (`salud_tarjeta`) |
-| `recuperador/servicio/` | Jobs (recover, repair, convert, enhance) with no window code |
+| `recuperador/core/` | Engine: card imaging (`discos`), file systems (`sistema_archivos`), carving and recovery (`recuperacion`, `firmas`), JPEG reassembly (`reensamblar_jpeg`), JPEG/video repair, enhancement, sound extraction and fixing (`sonido`), card check and repair (`salud_tarjeta`) |
+| `recuperador/servicio/` | Jobs (recover, repair, convert, enhance, sound, card) with no window code |
 | `recuperador/web/` | pywebview window and the JS bridge (`puente.py`) to the UI |
 | `interfaz/` | React + Vite UI (`npm run build` → `recuperador/web/estatico/`) |
 | `tests/` | pytest suite; builds synthetic cards and files in memory |

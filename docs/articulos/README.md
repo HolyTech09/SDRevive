@@ -16,6 +16,7 @@ Cómo funciona cada parte, cómo se probó y qué no funcionó.
 | 7 | [Agenda de investigación con optimización](07_agenda_optimizacion_gurobi.md) | Problemas como programación entera (Gurobi); hechos E1 (reensamblado de JPEG) y E3 (segmentación del `mdat`) |
 | 8 | [Reensamblado sin marcas que aten los trozos](08_reensamblado_sin_marcas.md) | Trozos que empiezan sin marcador, fotos sin RST (método secuencial) y verificación de empalmes |
 | 9 | [Cuidar la tarjeta](09_cuidar_tarjeta.md) | Revisar, prueba de escritura (falsas, gastadas, lentas), corregir, quitar solo lectura y formatear, siempre después de copiarla |
+| 10 | [Sonido](10_sonido.md) | Sacar el sonido (WAV de 16 bits, tal cual, MP3, M4A, FLAC) y arreglarlo para editores; aviso de índice roto |
 
 ## Formato de cada artículo
 

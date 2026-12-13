@@ -5,7 +5,7 @@
 (It used to be called «QuickRevive» and, before that, «Recuperador».)
 
 A Windows desktop program that rescues photos and videos from a damaged card, repairs files that
-won't open, converts them to other formats, enhances old videos (up to 4K) and checks and repairs
+won't open, converts them to other formats, takes their sound out, enhances old videos (up to 4K) and checks and repairs
 the card or USB stick itself. Everything happens
 on your computer: nothing is uploaded or downloaded.
 
@@ -27,6 +27,7 @@ How each part works and how it was tested: **[docs/en](docs/en/README.md)**.
 | 7 | [Reassembling photos in pieces](docs/en/07_optimization_agenda.md) |
 | 8 | [Photos in pieces without markers](docs/en/08_reassembly_without_markers.md) |
 | 9 | [Card care](docs/en/09_card_care.md) |
+| 10 | [Sound](docs/en/10_sound.md) |
 
 The overall design is in [docs/en/DESIGN.md](docs/en/DESIGN.md).
 
@@ -49,7 +50,7 @@ repairing or converting, it is not needed.
 
 ## What each section does
 
-The five sections are chosen in the bar on the left. In each one: what you are working on is in
+The six sections are chosen in the bar on the left. In each one: what you are working on is in
 the center, the settings on the right (with the main button at the bottom), and the progress in
 the bottom strip. Files and folders can be dragged in from Explorer.
 
@@ -121,6 +122,13 @@ reason). The «Tipo» (Type) column says whether it is a photo or a video (the f
 you hover the mouse over it). While it works you see the progress and, once it can be calculated,
 roughly how much time is left.
 
+
+**Sonido (Sound).** Takes the sound out of your videos into a separate file: 16-bit WAV (the one
+any editor opens), as is (not a single sample touched), MP3, M4A or FLAC. Or it leaves the same
+video with the sound in 16 bits and the picture untouched: useful when it sounds fine in VLC but
+noisy in an editor such as DaVinci, typical of old cameras' 8-bit sound. If you want, it removes
+noise, evens out the volume or converts to 48 kHz. If the video's sound is much shorter than the
+picture, it warns you: the video is damaged and should be repaired first.
 
 **Cuidar tarjeta (Card care).** For when the camera says it cannot write to the card or stops
 while recording. *Revisar* (Check) only reads: it tells whether Windows sees the card as

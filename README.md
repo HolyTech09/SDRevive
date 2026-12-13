@@ -5,7 +5,7 @@
 (Antes se llamaba «QuickRevive» y, antes aún, «Recuperador».)
 
 Programa de escritorio para Windows que rescata fotos y videos de una tarjeta dañada,
-repara archivos que no abren, los cambia de formato, mejora videos viejos (hasta 4K) y revisa y repara
+repara archivos que no abren, los cambia de formato, saca su sonido, mejora videos viejos (hasta 4K) y revisa y repara
 la propia tarjeta o memoria USB. Todo se hace en tu computadora:
 no sube ni descarga nada.
 
@@ -27,6 +27,7 @@ Cómo funciona cada parte y cómo se probó: **[docs/articulos](docs/articulos/R
 | 7 | [Reunir fotos en trozos](docs/articulos/07_agenda_optimizacion_gurobi.md) |
 | 8 | [Fotos en trozos sin marcas](docs/articulos/08_reensamblado_sin_marcas.md) |
 | 9 | [Cuidar la tarjeta](docs/articulos/09_cuidar_tarjeta.md) |
+| 10 | [Sonido](docs/articulos/10_sonido.md) |
 
 El diseño general está en [docs/DISENO.md](docs/DISENO.md).
 
@@ -49,7 +50,7 @@ convertir no hace falta.
 
 ## Qué hace cada sección
 
-Las cinco secciones se eligen en la barra de la izquierda. En cada una: lo que trabajas
+Las seis secciones se eligen en la barra de la izquierda. En cada una: lo que trabajas
 al centro, los ajustes a la derecha (con el botón principal abajo) y el avance en la franja
 inferior. Se pueden arrastrar archivos y carpetas desde el Explorador.
 
@@ -117,6 +118,13 @@ En las tres, cada resultado dice **Completo** (entero y comprobado abriéndolo),
 columna «Tipo» dice si es foto o video (el formato aparece al dejar el ratón encima).
 Mientras trabaja se ve el avance y, cuando ya se puede calcular, cuánto falta más o menos.
 
+
+**Sonido.** Saca el sonido de tus videos en un archivo aparte: WAV de 16 bits (el que abre
+cualquier editor), tal cual (sin tocar ni una muestra), MP3, M4A o FLAC. O deja el mismo video con
+el sonido en 16 bits y la imagen sin tocar: sirve cuando en VLC se oye bien y en un editor como
+DaVinci se oye con mucho ruido, algo típico del sonido de 8 bits de las cámaras viejas. Si quieres,
+quita el ruido, empareja el volumen o lo pasa a 48 kHz. Si el sonido del video dura mucho menos que
+la imagen, avisa: el video está dañado y conviene repararlo primero.
 
 **Cuidar tarjeta.** Para cuando la cámara dice que no puede grabar en la tarjeta o se corta
 al grabar. *Revisar* solo lee: dice si Windows la ve en solo lectura, si el sistema de archivos

@@ -34,6 +34,8 @@ FILTROS_ARCHIVOS = {
     "todo": ("Fotos y videos (*.jpg;*.jpeg;*.png;*.tif;*.heic;*.webp;*.nef;*.cr2;*.avi;*.mp4;*.mov;*.mkv;*.mts;*.3gp)",
              "Todos los archivos (*.*)"),
     "imagen_disco": ("Copias de tarjeta (*.img;*.dd;*.bin;*.raw)", "Todos los archivos (*.*)"),
+    "sonido": ("Videos y sonidos (*.avi;*.mp4;*.mov;*.mkv;*.mts;*.3gp;*.mpg;*.wmv;*.m4v;*.wav;*.mp3;*.m4a;*.aac;"
+               "*.flac;*.ogg;*.wma)", "Todos los archivos (*.*)"),
 }
 
 
@@ -270,7 +272,7 @@ class Api:
                    for c in self._trabajos.values())
 
     def empezar(self, clase: str, datos: dict) -> dict:
-        """clase: recuperar | reparar | convertir | mejorar | tarjeta | revisar. Devuelve {ok, trabajo} o {ok: False, mensaje}."""
+        """clase: recuperar | reparar | convertir | mejorar | sonido | tarjeta | revisar. Devuelve {ok, trabajo} o {ok: False, mensaje}."""
         datos = datos or {}
         principal = clase != "revisar"
         en_curso = {"ok": False, "mensaje": "Ya hay un trabajo en curso. Espera a que termine o cancélalo."}
@@ -344,6 +346,14 @@ class Api:
             op = self._opciones_mejora(d.get("opciones") or {})
             tramos = {str(r): (float(t[0]), float(t[1])) for r, t in (d.get("tramos") or {}).items() if t}
             return (lambda c: trabajos.trabajo_mejorar(c, rutas, salida, op, tramos)), "mejorad"
+        if clase == "sonido":
+            from recuperador.core.sonido import OpcionesSonido
+            rutas = [Path(r) for r in d.get("rutas", [])]
+            o = d.get("opciones") or {}
+            op = OpcionesSonido(modo=str(o.get("modo", "extraer")), formato=str(o.get("formato", "WAV")),
+                                limpiar=bool(o.get("limpiar", False)), volumen=bool(o.get("volumen", False)),
+                                a_48k=bool(o.get("a_48k", False)))
+            return (lambda c: trabajos.trabajo_sonido(c, rutas, salida, op)), "procesad"
         if clase == "tarjeta":
             o = d.get("origen") or {}
             disco = Disco(int(o["numero"]), str(o.get("nombre", "")), int(o.get("tam", 0)),

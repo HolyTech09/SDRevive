@@ -4,6 +4,7 @@ import { Icono } from "./componentes";
 import Convertir from "./secciones/Convertir";
 import Mejorar from "./secciones/Mejorar";
 import Recuperar from "./secciones/Recuperar";
+import Sonido from "./secciones/Sonido";
 import Reparar from "./secciones/Reparar";
 import Tarjeta from "./secciones/Tarjeta";
 
@@ -12,6 +13,7 @@ const SECCIONES = [
   { id: "reparar", nombre: "Reparar archivos", icono: "reparar", Comp: Reparar },
   { id: "convertir", nombre: "Convertir", icono: "convertir", Comp: Convertir },
   { id: "mejorar", nombre: "Mejorar", icono: "mejorar", Comp: Mejorar },
+  { id: "sonido", nombre: "Sonido", icono: "onda", Comp: Sonido },
   { id: "tarjeta", nombre: "Cuidar tarjeta", icono: "pulso", Comp: Tarjeta },
 ] as const;
 type Id = (typeof SECCIONES)[number]["id"];
