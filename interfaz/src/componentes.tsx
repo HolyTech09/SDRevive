@@ -26,11 +26,45 @@ const trazos: Record<string, ReactNode> = {
   onda: <><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0" /></>,
   lupa: <><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></>,
   actualizar: <><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 5v6h-6" /></>,
+  inicio: <><path d="M4 11.5 12 5l8 6.5" /><path d="M6.5 10v9.5h11V10" /><path d="M10 19.5v-5h4v5" /></>,
+  sol: <><circle cx="12" cy="12" r="3.6" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></>,
+  luna: <><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" /></>,
 };
 export function Icono({ n, t = 18 }: { n: keyof typeof trazos | string; t?: number }) {
   return (
     <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6}
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{trazos[n]}</svg>
+  );
+}
+
+// ------------------------------------------------------------------ secciones
+/** Cada sección tiene su color (ver tema.css, [data-s]) y su icono. */
+export const SECCION_ICONO: Record<string, string> = {
+  inicio: "inicio", recuperar: "tarjeta", reparar: "reparar", convertir: "convertir",
+  mejorar: "mejorar", sonido: "onda", tarjeta: "pulso",
+};
+
+/** Mosaico con el icono de la sección, sobre su color suave. */
+export function Mosaico({ s, t = 22 }: { s: string; t?: number }) {
+  return <span className="mosaico" data-s={s} aria-hidden="true"><Icono n={SECCION_ICONO[s]} t={t} /></span>;
+}
+
+/** Cabecera de una sección: mosaico, título, una línea de explicación y, a la derecha,
+ *  los datos clave (solo los que ya hay; sin datos, nada). */
+export function Cabecera({ s, titulo, sub, datos = [], children }:
+  { s: string; titulo: string; sub: ReactNode; datos?: [ReactNode, string][]; children?: ReactNode }) {
+  return (
+    <header className="barra">
+      <Mosaico s={s} />
+      <div className="titulos">
+        <h1>{titulo}</h1>
+        <div className="ruta">{sub}</div>
+      </div>
+      <div className="datos">
+        {children}
+        {datos.map(([v, e]) => <div key={e} className="dato-cab"><b className="num">{v}</b><small>{e}</small></div>)}
+      </div>
+    </header>
   );
 }
 

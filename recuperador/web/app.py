@@ -14,7 +14,7 @@ from .puente import Api
 
 ESTATICO = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2])) / "recuperador" / "web" / "estatico" \
     if getattr(sys, "frozen", False) else Path(__file__).resolve().parent / "estatico"
-FONDO = "#171414"
+FONDO = {"claro": "#f1f4f3", "oscuro": "#111515"}
 
 
 def _registrar_soltar(ventana, api: Api) -> None:
@@ -30,18 +30,19 @@ def _registrar_soltar(ventana, api: Api) -> None:
     ventana.dom.document.events.drop += DOMEventHandler(al_soltar, prevent_default=True, stop_propagation=True)
 
 
-def _barra_oscura(titulo: str = "SDRevive") -> None:
-    """Barra de título oscura (Windows 10 2004+ / 11), a juego con la interfaz."""
+def barra_titulo(oscura: bool, titulo: str = "SDRevive") -> None:
+    """Barra de título clara u oscura (Windows 10 2004+ / 11), a juego con el tema de la interfaz."""
     if sys.platform != "win32":
         return
     try:
         import ctypes
         hwnd = ctypes.windll.user32.FindWindowW(None, titulo)
-        si = ctypes.c_int(1)
+        si = ctypes.c_int(1 if oscura else 0)
         for atributo in (20, 19):       # DWMWA_USE_IMMERSIVE_DARK_MODE (y su número viejo)
             if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, atributo, ctypes.byref(si), ctypes.sizeof(si)) == 0:
                 break
-        color = ctypes.c_int(0x00141417)    # DWMWA_CAPTION_COLOR (0x00BBGGRR) = #171414 (Windows 11)
+        # DWMWA_CAPTION_COLOR (0x00BBGGRR, Windows 11): el fondo de la interfaz
+        color = ctypes.c_int(0x00151511 if oscura else 0x00F3F4F1)
         ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(color), ctypes.sizeof(color))
     except Exception:           # noqa: BLE001 - es solo estética
         pass
@@ -55,12 +56,13 @@ def crear(prueba=None):
     url = "http://localhost:5173" if dev else str(ESTATICO / "index.html")
     if not dev and not (ESTATICO / "index.html").is_file():
         raise FileNotFoundError(f"Falta la interfaz compilada en {ESTATICO}. Compílala con: npm --prefix interfaz run build")
+    tema = "oscuro" if api._leer_ajustes().get("tema") == "oscuro" else "claro"
     ventana = webview.create_window("SDRevive", url, js_api=api, width=1360, height=860, min_size=(1100, 700),
-                                    background_color=FONDO, text_select=False)
+                                    background_color=FONDO[tema], text_select=False)
     api._poner_ventana(ventana)
 
     def al_cargar() -> None:
-        _barra_oscura()
+        barra_titulo(tema == "oscuro")
         try:
             _registrar_soltar(ventana, api)
         except Exception:       # noqa: BLE001 - sin soltar archivos la app sigue sirviendo

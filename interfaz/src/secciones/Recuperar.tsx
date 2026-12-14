@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type Arranque, type Disco, type Resultado } from "../api";
 import Galeria from "./Galeria";
 import {
-  Grupo, Icono, Segmentado, SelectorCarpeta, TiraAvance, tamLegible, useAjuste, useTrabajo,
+  Cabecera, Grupo, Icono, Segmentado, SelectorCarpeta, TiraAvance, tamLegible, useAjuste, useTrabajo,
 } from "../componentes";
 
 type Origen = { disco: Disco } | { imagen: string };
@@ -47,11 +47,10 @@ export default function Recuperar({ arranque, visible, ocupada }:
 
   return (
     <div className="seccion">
-      <header className="barra">
-        <h1>Recuperar tarjeta</h1>
-        <span className="ruta">{halladas.length ? `${fotos} foto${fotos === 1 ? "" : "s"} · ${videos} video${videos === 1 ? "" : "s"} encontrados`
-          : "Rescata fotos y videos aunque la tarjeta aparezca dañada o con nombres ilegibles"}</span>
-      </header>
+      <Cabecera s="recuperar" titulo="Recuperar tarjeta"
+        sub="Rescata fotos y videos aunque la tarjeta aparezca dañada o con nombres ilegibles"
+        datos={halladas.length ? [[fotos, fotos === 1 ? "foto encontrada" : "fotos encontradas"],
+          [videos, videos === 1 ? "video encontrado" : "videos encontrados"]] : []} />
       <div className="trabajo-area">
         {halladas.length ? (
           <Galeria piezas={halladas} />

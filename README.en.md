@@ -9,7 +9,7 @@ won't open, converts them to other formats, takes their sound out, enhances old 
 the card or USB stick itself. Everything happens
 on your computer: nothing is uploaded or downloaded.
 
-![SDRevive: the Mejorar (Enhance) section with the before/after viewer](docs/captura_mejorar_web.png)
+![SDRevive: the Inicio (Home) screen, with the card ready to rescue and the other sections](docs/captura_inicio_web.png)
 
 ## Documentation
 
@@ -225,7 +225,7 @@ To work on the interface: `npm --prefix interfaz run dev` opens it in the browse
 `python -m pytest tests -q` (the test against `imagen\sd_nikon.img` is skipped if that file does
 not exist). The design is in `docs/DISENO.md`.
 
-Window screenshot: `docs/captura_mejorar_web.png` (Mejorar, with the before/after viewer). All the images in the repository come from synthetic videos (a fractal with noise), never from photos of people.
+Window screenshots: `docs/captura_inicio_web.png` (Inicio, with sample data) and `docs/captura_mejorar_web.png` (Mejorar, with the before/after viewer, from the previous design). All the images in the repository come from synthetic videos (a fractal with noise), never from photos of people.
 
 ## Third-party credits
 

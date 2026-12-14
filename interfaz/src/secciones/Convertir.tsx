@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Arranque } from "../api";
-import { Dialogo, Grupo, Icono, SelectorCarpeta, TiraAvance, useAjuste, useSoltar, useTrabajo } from "../componentes";
+import { Cabecera, Dialogo, Grupo, Icono, SelectorCarpeta, TiraAvance, useAjuste, useSoltar, useTrabajo } from "../componentes";
 import { TablaArchivos, type Fila } from "./ListaArchivos";
 import { Desplegable } from "./Reparar";
 
@@ -59,10 +59,8 @@ export default function Convertir({ arranque, visible, ocupada }:
 
   return (
     <div className="seccion">
-      <header className="barra">
-        <h1>Convertir</h1>
-        <span className="ruta">{filas.length ? `${fotos.length} fotos · ${videos.length} videos` : "Pasa fotos y videos a formatos que abre cualquier equipo"}</span>
-      </header>
+      <Cabecera s="convertir" titulo="Convertir" sub="Pasa fotos y videos a formatos que abre cualquier equipo"
+        datos={filas.length ? [[fotos.length, fotos.length === 1 ? "foto" : "fotos"], [videos.length, videos.length === 1 ? "video" : "videos"]] : []} />
       <div className={`trabajo-area${encima ? " soltando" : ""}`}>
         {filas.length ? (
           <TablaArchivos filas={filas} enCurso={activo ? filas.findIndex((f) => f.ruta === resultadosPorRuta.current[0]) : undefined}

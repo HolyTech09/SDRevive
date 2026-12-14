@@ -77,6 +77,30 @@ def test_ajustes_se_recuerdan(tmp_path, monkeypatch):
     assert _Api().arranque()["ajustes"] == {"mejorar/metodo": "ia", "mejorar/salida": "D:\\Mejorados"}
 
 
+def test_la_ventana_abre_con_el_tema_guardado(tmp_path, monkeypatch):
+    """Sin parpadeo: el fondo de la ventana es el del tema elegido antes de cargar la interfaz."""
+    import webview
+    from recuperador.web import app
+    monkeypatch.setattr(puente, "AJUSTES", tmp_path / "Recuperador" / "ajustes.json")
+    monkeypatch.setattr(app, "ESTATICO", RAIZ / "recuperador" / "web" / "estatico")
+    fondos = []
+
+    class _Ventana:
+        class events:
+            class loaded:
+                def __iadd__(self, f): return self
+            class closing:
+                def __iadd__(self, f): return self
+            loaded, closing = loaded(), closing()
+
+    monkeypatch.setattr(webview, "create_window", lambda *a, **k: fondos.append(k["background_color"]) or _Ventana())
+    app.crear()
+    puente.Api().guardar_ajuste("tema", "oscuro")
+    app.crear()
+    assert fondos == [app.FONDO["claro"], app.FONDO["oscuro"]]
+    assert puente.Api().tema_ventana(True) is True       # la barra de título sigue al tema (fuera de Windows no hace nada)
+
+
 def test_expandir_carpetas_y_clases(tmp_path):
     (tmp_path / "sub").mkdir()
     Image.new("RGB", (8, 8)).save(tmp_path / "sub" / "a.jpg")
@@ -229,14 +253,14 @@ def test_ventana_real_carga_la_interfaz():
     def prueba(v):
         def correr():
             time.sleep(2)
-            visto["secciones"] = v.evaluate_js("document.querySelectorAll('.riel button').length")
+            visto["secciones"] = v.evaluate_js("document.querySelectorAll('.riel > button').length")
             visto["api"] = v.evaluate_js("!!(window.pywebview && window.pywebview.api)")
             v.destroy()
         threading.Thread(target=correr, daemon=True).start()
 
     app.crear(prueba)
     webview.start(gui="edgechromium", private_mode=True)
-    assert visto == {"secciones": 4, "api": True}
+    assert visto == {"secciones": 7, "api": True}     # Inicio y las seis secciones
 
 
 def test_app_py_abre_la_interfaz_web(monkeypatch):

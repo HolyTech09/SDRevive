@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, type Arranque } from "./api";
-import { Icono } from "./componentes";
+import { Icono, SECCION_ICONO } from "./componentes";
 import Convertir from "./secciones/Convertir";
+import Inicio from "./secciones/Inicio";
 import Mejorar from "./secciones/Mejorar";
 import Recuperar from "./secciones/Recuperar";
 import Sonido from "./secciones/Sonido";
@@ -9,34 +10,53 @@ import Reparar from "./secciones/Reparar";
 import Tarjeta from "./secciones/Tarjeta";
 
 const SECCIONES = [
-  { id: "recuperar", nombre: "Recuperar tarjeta", icono: "tarjeta", Comp: Recuperar },
-  { id: "reparar", nombre: "Reparar archivos", icono: "reparar", Comp: Reparar },
-  { id: "convertir", nombre: "Convertir", icono: "convertir", Comp: Convertir },
-  { id: "mejorar", nombre: "Mejorar", icono: "mejorar", Comp: Mejorar },
-  { id: "sonido", nombre: "Sonido", icono: "onda", Comp: Sonido },
-  { id: "tarjeta", nombre: "Cuidar tarjeta", icono: "pulso", Comp: Tarjeta },
+  { id: "recuperar", nombre: "Recuperar tarjeta", corto: "Recuperar", Comp: Recuperar },
+  { id: "reparar", nombre: "Reparar archivos", corto: "Reparar", Comp: Reparar },
+  { id: "convertir", nombre: "Convertir", corto: "Convertir", Comp: Convertir },
+  { id: "mejorar", nombre: "Mejorar", corto: "Mejorar", Comp: Mejorar },
+  { id: "sonido", nombre: "Sonido", corto: "Sonido", Comp: Sonido },
+  { id: "tarjeta", nombre: "Cuidar tarjeta", corto: "Cuidar", Comp: Tarjeta },
 ] as const;
-type Id = (typeof SECCIONES)[number]["id"];
+type Id = "inicio" | (typeof SECCIONES)[number]["id"];
+const IDS: string[] = ["inicio", ...SECCIONES.map((s) => s.id)];
+type Tema = "claro" | "oscuro";
+
+function temaInicial(guardado: unknown): Tema {
+  if (guardado === "claro" || guardado === "oscuro") return guardado;
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro";
+}
 
 export default function App() {
   const [arranque, setArranque] = useState<Arranque | null>(null);
   const [actual, setActual] = useState<Id>(() => {
     const h = location.hash.slice(1);
-    return (SECCIONES.some((s) => s.id === h) ? h : "recuperar") as Id;
+    return (IDS.includes(h) ? h : "inicio") as Id;
   });
+  const [tema, setTema] = useState<Tema>("claro");
   const [ocupadas, setOcupadas] = useState<Record<string, boolean>>({});
-  useEffect(() => { api().then((a) => a.arranque()).then(setArranque); }, []);
+  useEffect(() => {
+    api().then((a) => a.arranque()).then((a) => { setTema(temaInicial(a.ajustes["tema"])); setArranque(a); });
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.tema = tema;
+    if (arranque) api().then((a) => a.tema_ventana(tema === "oscuro"));
+  }, [tema, arranque]);
   useEffect(() => { history.replaceState(null, "", `#${actual}`); }, [actual]);
   useEffect(() => {
-    const ir = () => { const h = location.hash.slice(1); if (SECCIONES.some((s) => s.id === h)) setActual(h as Id); };
+    const ir = () => { const h = location.hash.slice(1); if (IDS.includes(h)) setActual(h as Id); };
     window.addEventListener("hashchange", ir);
     return () => window.removeEventListener("hashchange", ir);
   }, []);
   const marcar = useCallback((id: string) => (b: boolean) => setOcupadas((o) => (o[id] === b ? o : { ...o, [id]: b })), []);
   const [marcadores] = useState(() => Object.fromEntries(SECCIONES.map((s) => [s.id, marcar(s.id)])));
+  const cambiarTema = () => {
+    const t: Tema = tema === "claro" ? "oscuro" : "claro";
+    setTema(t);
+    api().then((a) => a.guardar_ajuste("tema", t));
+  };
 
-  // la ficha coral del riel se desliza hasta el botón de la sección elegida (vertical u
-  // horizontal según el ancho de la ventana)
+  // la ficha del riel se desliza hasta el botón de la sección elegida (vertical u
+  // horizontal según el ancho de la ventana) y toma el color de esa sección
   const ficha = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const colocar = () => {
@@ -44,31 +64,51 @@ export default function App() {
       const b = f?.parentElement?.querySelector<HTMLElement>(`[data-seccion="${actual}"]`);
       if (!f || !b) return;
       f.style.transform = `translate(${b.offsetLeft - f.offsetLeft}px, ${b.offsetTop - f.offsetTop}px)`;
+      f.style.width = `${b.offsetWidth}px`;
+      f.style.height = `${b.offsetHeight}px`;
     };
     colocar();
     window.addEventListener("resize", colocar);
     return () => window.removeEventListener("resize", colocar);
   }, [actual]);
 
+  const boton = (id: Id, corto: string, nombre: string) => (
+    <button key={id} data-seccion={id} data-s={id} aria-current={actual === id ? "page" : undefined}
+      aria-label={nombre} title={nombre} onClick={() => setActual(id)}>
+      <Icono n={SECCION_ICONO[id]} t={20} />
+      <span className="nombre">{corto}</span>
+      {ocupadas[id] && <span className="punto" title="Trabajando" />}
+    </button>
+  );
+
   return (
     <div className="app">
-      <nav className="riel" aria-label="Secciones">
-        <div className="marca" title="SDRevive"><img src="./sdrevive.png" alt="SDRevive" width={30} height={30} /></div>
+      <nav className="riel" aria-label="Secciones" data-s={actual}>
+        <div className="marca" title="SDRevive"><img src="./sdrevive.png" alt="SDRevive" width={36} height={36} /></div>
         <span className="ficha" aria-hidden="true" ref={ficha} />
-        {SECCIONES.map((s) => (
-          <button key={s.id} data-seccion={s.id} aria-current={actual === s.id ? "page" : undefined} aria-label={s.nombre} title={s.nombre}
-            onClick={() => setActual(s.id)}>
-            <Icono n={s.icono} t={20} />
-            {ocupadas[s.id] && <span className="punto" title="Trabajando" />}
+        {boton("inicio", "Inicio", "Inicio")}
+        <span className="separador" aria-hidden="true" />
+        {SECCIONES.map((s) => boton(s.id, s.corto, s.nombre))}
+        <div className="abajo">
+          <button className="tema" onClick={cambiarTema} aria-label={tema === "claro" ? "Usar el tema oscuro" : "Usar el tema claro"}
+            title={tema === "claro" ? "Tema oscuro" : "Tema claro"}>
+            <Icono n={tema === "claro" ? "luna" : "sol"} t={18} />
           </button>
-        ))}
-        <span className="abajo" title="Tus originales solo se leen: nunca se modifican ni se borran. Solo «Cuidar tarjeta» escribe en una tarjeta, y solo después de copiarla."><Icono n="escudo" t={16} /></span>
-      </nav>
-      {arranque ? SECCIONES.map(({ id, Comp }) => (
-        <div key={id} style={{ display: actual === id ? "contents" : "none" }}>
-          <Comp arranque={arranque} visible={actual === id} ocupada={marcadores[id]} />
+          <span className="escudo" title="Tus originales solo se leen: nunca se modifican ni se borran. Solo «Cuidar tarjeta» escribe en una tarjeta, y solo después de copiarla.">
+            <Icono n="escudo" t={16} />
+          </span>
         </div>
-      )) : <div className="vacio"><div><span className="giro" /></div></div>}
+      </nav>
+      {arranque ? <>
+        <div style={{ display: actual === "inicio" ? "contents" : "none" }}>
+          <Inicio visible={actual === "inicio"} ir={(s) => setActual(s as Id)} ocupadas={ocupadas} />
+        </div>
+        {SECCIONES.map(({ id, Comp }) => (
+          <div key={id} data-s={id} style={{ display: actual === id ? "contents" : "none" }}>
+            <Comp arranque={arranque} visible={actual === id} ocupada={marcadores[id]} />
+          </div>
+        ))}
+      </> : <div className="vacio"><div><span className="giro" /></div></div>}
     </div>
   );
 }

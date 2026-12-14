@@ -240,11 +240,20 @@ sample rate (the user is warned: if it sounds high- or low-pitched, a healthy re
 - Compression by graphics card (nvenc / amf / qsv) if it works; if it fails, it is repeated with libx264.
 
 ## Interface
-Web window (`recuperador/web/`, `interfaz/`), «editing desk» style like video
-tools: icon rail on the left (Recuperar, Reparar, Convertir, Mejorar — Recover, Repair, Convert, Enhance), work area in the
-center, settings **inspector** on the right with the main button fixed at the bottom, and a bottom
-strip with progress. Own dark theme, «cinema coral» palette like the icon (warm grays, coral accent `#ff7a52`; «Parcial» (Partial) in amber `#e3b341` so it is not confused with the accent; icon: `empaquetado/hacer_icono.py`, Segoe UI Variable; Cascadia
-Mono only for paths and technical data). Dark title bar (DWM).
+Web window (`recuperador/web/`, `interfaz/`), «friendly Bento» design, the same as NightkeeperPC:
+light and warm by default, with a **dark theme** (button on the rail; saved in the `tema` setting and,
+with no setting, it follows Windows). A **rail with names** on the left (Inicio (Home) and the six
+sections) and a tab that slides to the open section. **Inicio**: a greeting, the connected card ready
+to rescue with a round button, one tile per section (of different sizes) and the promise that the
+originals are only read. Each section: a **header** with its tile, title, one line of explanation and
+the key figures on the right (`Cabecera`), the work card in the center, the settings **inspector** in
+another card on the right with the main button fixed at the bottom, and the progress strip below.
+White cards with large corners and a soft shadow. **One colour per section** (`[data-s]` in
+`estilos.css`: Recuperar coral, like the icon; Reparar blue; Convertir violet; Mejorar amber; Sonido
+teal; Cuidar tarjeta sky blue; Inicio dark teal): buttons, switches, bars and selections take it on
+their own. «Parcial» (Partial) is amber and «Completo» (Complete) green, in pills. Segoe UI Variable;
+Cascadia Mono only for paths and technical data. The Windows title bar and the window background follow
+the theme (`app.barra_titulo`, `Api.tema_ventana`).
 
 - **Mejorar** (Enhance): before/after viewer with a draggable wipe curtain (double click = 100 %), timeline
   with thumbnails to choose the frame, and the preview at the final size with the chosen method

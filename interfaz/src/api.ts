@@ -51,6 +51,8 @@ export type Evento =
 export interface Api {
   arranque(): Promise<Arranque>;
   guardar_ajuste(clave: string, valor: unknown): Promise<boolean>;
+  /** la barra de título de Windows sigue al tema claro u oscuro */
+  tema_ventana(oscuro: boolean): Promise<boolean>;
   elegir_carpeta(inicial?: string): Promise<string | null>;
   elegir_archivos(clase?: "video" | "foto" | "todo" | "imagen_disco" | "sonido", varios?: boolean): Promise<string[]>;
   expandir(rutas: string[]): Promise<Archivo[]>;
@@ -110,6 +112,7 @@ function simulada(): Api {
         formatos_video: ["MP4", "MKV", "AVI", "MOV"], ajustes: {}, administrador: location.hash.includes("admin") };
     },
     async guardar_ajuste() { return true; },
+    async tema_ventana() { return true; },
     async elegir_carpeta() { return "D:\\Videos\\Mejorados"; },
     async elegir_archivos() { return ejemplos.map((e) => e.ruta); },
     async expandir(rutas) {

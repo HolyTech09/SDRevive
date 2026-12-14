@@ -172,6 +172,12 @@ class Api:
                 "formatos_imagen": utiles.FORMATOS_IMAGEN, "formatos_video": utiles.FORMATOS_VIDEO,
                 "ajustes": self._leer_ajustes(), "administrador": es_administrador()}
 
+    def tema_ventana(self, oscuro: bool) -> bool:
+        """La interfaz cambió de tema (o lo tomó del sistema): la barra de título lo sigue."""
+        from .app import barra_titulo
+        barra_titulo(bool(oscuro))
+        return True
+
     def guardar_ajuste(self, clave: str, valor: Any) -> bool:
         with self._cerrojo:
             a = self._leer_ajustes()

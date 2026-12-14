@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Arranque, type Disco } from "../api";
-import { Dialogo, Grupo, Icono, Opciones, Segmentado, TiraAvance, useTrabajo, type Opcion } from "../componentes";
+import { Cabecera, Dialogo, Grupo, Icono, Opciones, Segmentado, TiraAvance, useTrabajo, type Opcion } from "../componentes";
 
 type Accion = "diagnosticar" | "probar" | "corregir" | "solo_lectura" | "formatear";
 type Informe = Record<string, unknown> & { accion: Accion };
@@ -61,10 +61,7 @@ export default function Tarjeta({ visible, ocupada }:
 
   return (
     <div className="seccion">
-      <header className="barra">
-        <h1>Cuidar tarjeta</h1>
-        <span className="ruta">Revisa por qué falla una tarjeta o memoria y déjala lista para volver a usarla</span>
-      </header>
+      <Cabecera s="tarjeta" titulo="Cuidar tarjeta" sub="Revisa por qué falla una tarjeta o memoria y déjala lista para volver a usarla" />
       <div className="trabajo-area">
         {informe ? <VerInforme i={informe} /> : (
           <div className={activo ? "vacio buscando" : "vacio"}><div>

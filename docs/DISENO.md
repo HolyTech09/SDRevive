@@ -240,11 +240,20 @@ sonido también (se avisa: si se oye agudo o grave, con un video sano de referen
 - Compresion por tarjeta grafica (nvenc / amf / qsv) si funciona; si falla, se repite con libx264.
 
 ## Interfaz
-Ventana web (`recuperador/web/`, `interfaz/`), estilo «mesa de edición» de las herramientas de
-video: riel de iconos a la izquierda (Recuperar, Reparar, Convertir, Mejorar), área de trabajo al
-centro, **inspector** de ajustes a la derecha con el botón principal fijo abajo, y una franja
-inferior con el avance. Tema oscuro propio, paleta «coral de cine» como el icono (grises cálidos, acento coral `#ff7a52`; «Parcial» en ámbar `#e3b341` para no confundirse con el acento; icono: `empaquetado/hacer_icono.py`, Segoe UI Variable; Cascadia
-Mono solo para rutas y datos técnicos). Barra de título oscura (DWM).
+Ventana web (`recuperador/web/`, `interfaz/`), diseño «Bento amable», el mismo de NightkeeperPC:
+claro y cálido por defecto, con **tema oscuro** (botón del riel; se guarda en el ajuste `tema` y, sin
+ajuste, sigue al de Windows). Un **riel con nombres** a la izquierda (Inicio y las seis secciones) y
+una ficha que se desliza a la sección abierta. **Inicio**: saludo, la tarjeta conectada lista para
+rescatar con un botón redondo, un mosaico por sección (de distinto tamaño) y la promesa de que los
+originales solo se leen. Cada sección: **cabecera** con su mosaico, título, una línea de explicación
+y los datos clave a la derecha (`Cabecera`), la tarjeta de trabajo al centro, el **inspector** de
+ajustes en otra tarjeta a la derecha con el botón principal fijo abajo, y la tira de avance abajo.
+Tarjetas blancas de esquinas grandes y sombra suave. **Un color por sección** (`[data-s]` en
+`estilos.css`: Recuperar coral, como el icono; Reparar azul; Convertir violeta; Mejorar ámbar;
+Sonido verde azulado; Cuidar tarjeta cielo; Inicio verde azulado oscuro): los botones, interruptores,
+barras y selecciones lo toman solos. «Parcial» va en ámbar y «Completo» en verde, en pastillas.
+Segoe UI Variable; Cascadia Mono solo para rutas y datos técnicos. La barra de título de Windows y
+el fondo de la ventana siguen al tema (`app.barra_titulo`, `Api.tema_ventana`).
 
 - **Mejorar**: visor antes/después con cortina arrastrable (doble clic = 100 %), línea de tiempo
   con miniaturas para elegir el cuadro, y la vista previa al tamaño final con el método elegido

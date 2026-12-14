@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Arranque } from "../api";
-import { Dialogo, Grupo, Icono, Interruptor, Opciones, SelectorCarpeta, TiraAvance, useAjuste, useSoltar, useTrabajo } from "../componentes";
+import { Cabecera, Dialogo, Grupo, Icono, Interruptor, Opciones, SelectorCarpeta, TiraAvance, useAjuste, useSoltar, useTrabajo } from "../componentes";
 import { TablaArchivos, type Fila } from "./ListaArchivos";
 
 type Modo = "extraer" | "video";
@@ -65,10 +65,9 @@ export default function Sonido({ arranque, visible, ocupada }:
 
   return (
     <div className="seccion">
-      <header className="barra">
-        <h1>Sonido</h1>
-        <span className="ruta">{filas.length ? `${videos.length} videos · ${filas.length - videos.length} sonidos` : "Saca el sonido de tus videos o déjalo listo para editar"}</span>
-      </header>
+      <Cabecera s="sonido" titulo="Sonido" sub="Saca el sonido de tus videos o déjalo listo para editar"
+        datos={filas.length ? [[videos.length, videos.length === 1 ? "video" : "videos"],
+          [filas.length - videos.length, filas.length - videos.length === 1 ? "sonido" : "sonidos"]] : []} />
       <div className={`trabajo-area${encima ? " soltando" : ""}`}>
         {filas.length ? (
           <TablaArchivos filas={filas} enCurso={activo ? filas.findIndex((f) => f.ruta === pendientes.current[0]) : undefined}

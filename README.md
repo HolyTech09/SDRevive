@@ -9,7 +9,7 @@ repara archivos que no abren, los cambia de formato, saca su sonido, mejora vide
 la propia tarjeta o memoria USB. Todo se hace en tu computadora:
 no sube ni descarga nada.
 
-![SDRevive: sección Mejorar con el visor antes/después](docs/captura_mejorar_web.png)
+![SDRevive: la pantalla de Inicio, con la tarjeta lista para rescatar y las demás secciones](docs/captura_inicio_web.png)
 
 ## Documentación
 
@@ -220,7 +220,7 @@ de ejemplo (sin Python), y `RECUPERADOR_DEV=1` + `python app.py` la abre en la v
 `python -m pytest tests -q` (la prueba contra `imagen\sd_nikon.img` se salta si ese
 archivo no existe). El diseño está en `docs/DISENO.md`.
 
-Captura de la ventana: `docs/captura_mejorar_web.png` (Mejorar, con el visor antes/después). Todas las imágenes del repositorio salen de videos sintéticos (un fractal con ruido), nunca de fotos de personas.
+Capturas de la ventana: `docs/captura_inicio_web.png` (Inicio, con datos de ejemplo) y `docs/captura_mejorar_web.png` (Mejorar, con el visor antes/después, del diseño anterior). Todas las imágenes del repositorio salen de videos sintéticos (un fractal con ruido), nunca de fotos de personas.
 
 ## Créditos de terceros
 

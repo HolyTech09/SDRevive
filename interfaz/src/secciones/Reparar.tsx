@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, escuchar, type Arranque, type Diagnostico } from "../api";
-import { Grupo, Icono, SelectorCarpeta, TiraAvance, useAjuste, useSoltar, useTrabajo, Dialogo } from "../componentes";
+import { Cabecera, Grupo, Icono, SelectorCarpeta, TiraAvance, useAjuste, useSoltar, useTrabajo, Dialogo } from "../componentes";
 import { TablaArchivos, type Fila } from "./ListaArchivos";
 
 export default function Reparar({ arranque, visible, ocupada }:
@@ -71,11 +71,9 @@ export default function Reparar({ arranque, visible, ocupada }:
 
   return (
     <div className="seccion">
-      <header className="barra">
-        <h1>Reparar archivos</h1>
-        <span className="ruta">{filas.length ? `${filas.length} archivos · ${dañados} dañados${revisando ? " · revisando…" : ""}`
-          : "Arregla fotos y videos que no abren o se cortan"}</span>
-      </header>
+      <Cabecera s="reparar" titulo="Reparar archivos"
+        sub={revisando ? "Revisando qué tiene cada archivo…" : "Arregla fotos y videos que no abren o se cortan"}
+        datos={filas.length ? [[filas.length, filas.length === 1 ? "archivo" : "archivos"], [dañados, dañados === 1 ? "dañado" : "dañados"]] : []} />
       <div className={`trabajo-area${encima ? " soltando" : ""}`}>
         {filas.length ? (
           <TablaArchivos filas={filas} mostrarDiagnostico enCurso={activo ? hechos.current : undefined}

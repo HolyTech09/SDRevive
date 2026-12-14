@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Arranque, type InfoVideo, type OpcionesMejora, type Resultado, type Vista } from "../api";
 import {
-  Dialogo, EstadoArchivo, Grupo, Icono, Interruptor, Opciones, Segmentado, SelectorCarpeta,
+  Cabecera, Dialogo, EstadoArchivo, Grupo, Icono, Interruptor, Opciones, Segmentado, SelectorCarpeta,
   duracion, restante, tiempoLlano, useAjuste, useSoltar, useTrabajo,
 } from "../componentes";
 
@@ -133,14 +133,11 @@ export default function Mejorar({ arranque, visible, ocupada }:
 
   return (
     <div className="seccion">
-      <header className="barra">
-        <h1>Mejorar</h1>
-        {clip ? <span className="ruta tecnica" title={clip.ruta}>{clip.nombre}{clip.info &&
+      <Cabecera s="mejorar" titulo="Mejorar"
+        sub={clip ? <span className="tecnica" title={clip.ruta}>{clip.nombre}{clip.info &&
           ` · ${clip.info.ancho}×${clip.info.alto} · ${(clip.info.codec ?? "").toUpperCase()} · ${duracion(clip.info.duracion)}${clip.info.sonido ? ` · sonido ${Math.round(clip.info.frecuencia / 1000)} kHz` : " · sin sonido"}`}</span>
-          : <span className="ruta">Agranda videos y fotos viejos hasta 4K, limpia la imagen y restaura el sonido</span>}
-        <span className="esp" />
-        {vista?.ancho && <span className="ruta tecnica">salida {vista.ancho}×{vista.alto}</span>}
-      </header>
+          : "Agranda videos y fotos viejos hasta 4K, limpia la imagen y restaura el sonido"}
+        datos={vista?.ancho ? [[`${vista.ancho}×${vista.alto}`, "tamaño final"]] : []} />
 
       <div className={`trabajo-area${encima ? " soltando" : ""}`}>
         {clip ? (
