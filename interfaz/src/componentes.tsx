@@ -44,7 +44,7 @@ export const SECCION_ICONO: Record<string, string> = {
   mejorar: "mejorar", sonido: "onda", tarjeta: "pulso",
 };
 
-/** Mosaico con el icono de la sección, sobre su color suave. */
+/** Mosaico con el icono de la sección, con el corte en esquina de una tarjeta SD. */
 export function Mosaico({ s, t = 22 }: { s: string; t?: number }) {
   return <span className="mosaico" data-s={s} aria-hidden="true"><Icono n={SECCION_ICONO[s]} t={t} /></span>;
 }

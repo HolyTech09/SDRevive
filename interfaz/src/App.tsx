@@ -56,7 +56,7 @@ export default function App() {
   };
 
   // la ficha del riel se desliza hasta el botón de la sección elegida (vertical u
-  // horizontal según el ancho de la ventana) y toma el color de esa sección
+  // horizontal según el ancho de la ventana)
   const ficha = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const colocar = () => {
