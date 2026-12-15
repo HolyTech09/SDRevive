@@ -240,11 +240,13 @@ sample rate (the user is warned: if it sounds high- or low-pitched, a healthy re
 - Compression by graphics card (nvenc / amf / qsv) if it works; if it fails, it is repeated with libx264.
 
 ## Interface
-Web window (`recuperador/web/`, `interfaz/`), its own «light table» design: the rescued photos and
-videos laid on a photographer's light table. A warm paper background with a very light grain, light
-cards with a thin border and a short shadow, and **a single colour**: the coral of the icon (buttons,
-bars, selection). The **rail** on the left is dark in both themes, like the spine of an album, with the
-name of each section and a coral notch that slides to the open one. The **corner cut of an SD card** is
+Web window (`recuperador/web/`, `interfaz/`), its own «spark» (*chispa*) design: the rescued photos
+and videos laid on a light table. A lavender paper background with a very light grain, light cards with
+a thin border and a short shadow, and **a single working colour**: the indigo of the icon (buttons,
+bars, selection). The icon is an indigo SD card holding a photo and a yellow repair spark
+(`empaquetado/hacer_icono.py`). The **rail** on the left is night indigo in both themes, like the body
+of the card, with the name of each section and a yellow notch (the spark) that slides to the open one;
+yellow only marks what is alive. The **corner cut of an SD card** is
 the interface's mark: the section icons and the empty states carry it. **Inicio** (Home) is built around
 the card: a drawn SD card with its size (with no card, only its outline; while rescuing, a light runs
 over it), the three steps of the rescue and the button to start; on the right, the list of what else the

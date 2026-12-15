@@ -240,11 +240,13 @@ sonido también (se avisa: si se oye agudo o grave, con un video sano de referen
 - Compresion por tarjeta grafica (nvenc / amf / qsv) si funciona; si falla, se repite con libx264.
 
 ## Interfaz
-Ventana web (`recuperador/web/`, `interfaz/`), diseño propio «mesa de luz»: las fotos y los videos
-rescatados sobre la mesa de luz de un fotógrafo. Fondo de papel cálido con un grano muy leve, tarjetas
-claras con borde fino y sombra corta, y **un solo color**: el coral del icono (botones, barras,
-selección). El **riel** de la izquierda es oscuro en los dos temas, como el lomo de un álbum, con el
-nombre de cada sección y una muesca coral que se desliza a la abierta. El **corte en esquina de una
+Ventana web (`recuperador/web/`, `interfaz/`), diseño propio «chispa»: las fotos y los videos
+rescatados sobre una mesa de luz. Fondo de papel lavanda con un grano muy leve, tarjetas claras con
+borde fino y sombra corta, y **un solo color de trabajo**: el índigo del icono (botones, barras,
+selección). El icono es una tarjeta SD índigo con una foto dentro y una chispa amarilla de arreglo
+(`empaquetado/hacer_icono.py`). El **riel** de la izquierda es índigo noche en los dos temas, como el
+cuerpo de la tarjeta, con el nombre de cada sección y una muesca amarilla (la chispa) que se desliza a
+la abierta; el amarillo solo marca lo que está vivo. El **corte en esquina de una
 tarjeta SD** es el sello de la interfaz: lo llevan los iconos de sección y los estados vacíos.
 **Inicio** gira alrededor de la tarjeta: una SD dibujada con su tamaño (sin tarjeta, solo su contorno;
 mientras se rescata, una luz la recorre), los tres pasos del rescate y el botón para empezar; a la

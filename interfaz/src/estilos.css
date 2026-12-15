@@ -1,29 +1,30 @@
 /* =====================================================================================
-   SDRevive · «mesa de luz».
-   Fotos y videos rescatados sobre una mesa de luz de fotógrafo: papel cálido con grano,
-   copias claras con borde fino, un solo color (el coral del icono) y el corte en esquina
-   de una tarjeta SD como sello propio. El riel es oscuro, como el lomo de un álbum.
+   SDRevive · «chispa».
+   Fotos y videos rescatados sobre papel lavanda con grano: copias claras con borde fino,
+   un solo color de trabajo (el índigo del icono) y una chispa amarilla que solo marca lo
+   que está vivo: la sección abierta y el trabajo en curso. El corte en esquina de una
+   tarjeta SD es el sello propio. El riel es índigo noche, como el cuerpo de la tarjeta.
    Claro por defecto; el tema oscuro es la misma mesa con la luz apagada.
    ===================================================================================== */
 :root {
-  --fondo: #f3eee6;            /* papel */
-  --tarjeta: #fffcf7;          /* una copia sobre la mesa */
-  --hundido: #f2ece2;          /* campos, segmentados y filas en reposo */
-  --hundido-2: #e8e0d3;        /* al pasar el ratón */
-  --linea: #e2d9ca;
-  --linea-suave: #ede6da;
-  --texto: #231b16;            /* tinta */
-  --tenue: #6a5d52;
-  --muy-tenue: #998b7e;
-  --visor: #ebe4d8;            /* detrás de una foto o un video */
+  --fondo: #f3f2f8;            /* papel */
+  --tarjeta: #fdfcff;          /* una copia sobre la mesa */
+  --hundido: #efedf6;          /* campos, segmentados y filas en reposo */
+  --hundido-2: #e4e1ef;        /* al pasar el ratón */
+  --linea: #dedbea;
+  --linea-suave: #e9e7f2;
+  --texto: #1c1830;            /* tinta */
+  --tenue: #5d5878;
+  --muy-tenue: #8a86a3;
+  --visor: #e8e6f1;            /* detrás de una foto o un video */
   --bien: #2b7a4b;
   --parcial: #9c6209;
   --mal: #bf3a2c;
   --bien-suave: #e2f1e6;
   --parcial-suave: #f8ecd4;
   --mal-suave: #f9e3df;
-  --sombra: 0 1px 1px rgba(60, 40, 25, 0.05), 0 3px 10px -4px rgba(60, 40, 25, 0.10);
-  --sombra-alta: 0 2px 4px rgba(60, 40, 25, 0.07), 0 20px 40px -14px rgba(60, 40, 25, 0.28);
+  --sombra: 0 1px 1px rgba(30, 24, 72, 0.05), 0 3px 10px -4px rgba(30, 24, 72, 0.10);
+  --sombra-alta: 0 2px 4px rgba(30, 24, 72, 0.07), 0 20px 40px -14px rgba(30, 24, 72, 0.28);
   --radio: 14px;
   --radio-chico: 8px;
   --bisel: linear-gradient(225deg, transparent 9px, #000 9.5px);   /* el corte en esquina de una SD (como máscara) */
@@ -33,29 +34,29 @@
   --letra-titulo: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
   color-scheme: light;
-  --acento: #d4512a;           /* relleno: botones, barras, interruptores */
-  --acento-hover: #bf4520;
+  --acento: #6a52e0;           /* relleno: botones, barras, interruptores */
+  --acento-hover: #5a42d0;
   --acento-texto: #ffffff;     /* texto encima del relleno */
-  --acento-tinta: #ae3f1b;     /* texto e iconos del color sobre papel (≥ 4.5:1) */
-  --acento-suave: #fae3d8;     /* selección */
+  --acento-tinta: #5640d2;     /* texto e iconos del color sobre papel (≥ 4.5:1) */
+  --acento-suave: #e6e1fb;     /* selección */
   /* el riel: lomo oscuro en los dos temas */
-  --riel: #261d18;
-  --riel-texto: #b9aa9c;
-  --riel-claro: #fff6ee;
-  --riel-acento: #ff7a52;
+  --riel: #241b4a;
+  --riel-texto: #b3acd6;
+  --riel-claro: #f6f4ff;
+  --riel-acento: #ffd166;
   --grano-opacidad: 0.05;
 }
 :root[data-tema="oscuro"] {
-  --fondo: #16110e;
-  --tarjeta: #1f1915;
-  --hundido: #29211c;
-  --hundido-2: #342a24;
-  --linea: #352c25;
-  --linea-suave: #2a221d;
-  --texto: #f2e9df;
-  --tenue: #ad9f93;
-  --muy-tenue: #7c6f65;
-  --visor: #0f0c0a;
+  --fondo: #12101f;
+  --tarjeta: #1a1729;
+  --hundido: #241f38;
+  --hundido-2: #2e2845;
+  --linea: #332d4a;
+  --linea-suave: #25203a;
+  --texto: #ece9fa;
+  --tenue: #a8a2c6;
+  --muy-tenue: #77729a;
+  --visor: #0b0a14;
   --bien: #6cc391;
   --parcial: #e6b44a;
   --mal: #f07a6c;
@@ -65,9 +66,9 @@
   --sombra: 0 1px 1px rgba(0, 0, 0, 0.3), 0 4px 12px -4px rgba(0, 0, 0, 0.45);
   --sombra-alta: 0 2px 6px rgba(0, 0, 0, 0.4), 0 22px 48px -12px rgba(0, 0, 0, 0.7);
   color-scheme: dark;
-  --acento: #ff7a52; --acento-hover: #ff9471; --acento-texto: #2a0f05; --acento-tinta: #ff9c7c;
-  --acento-suave: rgba(255, 122, 82, 0.15);
-  --riel: #0f0b09;
+  --acento: #9b8afb; --acento-hover: #b0a2ff; --acento-texto: #170f3a; --acento-tinta: #b3a6ff;
+  --acento-suave: rgba(155, 138, 251, 0.16);
+  --riel: #0c0a18;
   --grano-opacidad: 0.07;
 }
 
@@ -110,16 +111,16 @@ input, textarea { font: inherit; caret-color: var(--acento); }
 .riel > button .punto { position: absolute; top: 8px; right: 14px; width: 8px; height: 8px; border-radius: 50%; background: var(--riel-acento);
   box-shadow: 0 0 0 2px var(--riel); animation: latido 1.8s var(--ease-salida) infinite; }
 @keyframes latido { 0% { box-shadow: 0 0 0 2px var(--riel), 0 0 0 2px var(--riel-acento); } 70%, 100% { box-shadow: 0 0 0 2px var(--riel), 0 0 0 8px transparent; } }
-/* la ficha: un brillo leve y una muesca coral en el borde, que se desliza a la sección abierta */
+/* la ficha: un brillo leve y una muesca amarilla en el borde, que se desliza a la sección abierta */
 .riel .ficha { position: absolute; left: 0; top: 0; width: 68px; height: 56px; border-radius: 10px; pointer-events: none;
-  background: rgba(255, 246, 238, 0.07);
+  background: rgba(246, 244, 255, 0.07);
   transition: transform 460ms var(--ease-salida), width 300ms, height 300ms; }
 .riel .ficha::before { content: ""; position: absolute; left: -8px; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--riel-acento); }
-.riel .separador { width: 28px; height: 1px; background: rgba(255, 246, 238, 0.1); margin: 6px 0; }
+.riel .separador { width: 28px; height: 1px; background: rgba(246, 244, 255, 0.1); margin: 6px 0; }
 .riel .abajo { margin-top: auto; display: grid; justify-items: center; gap: 10px; }
 .riel .tema { width: 40px; height: 40px; border-radius: 10px; border: 0; background: none; color: var(--riel-texto); display: grid; place-items: center; cursor: pointer;
   transition: background-color 160ms, color 160ms, transform 300ms var(--ease-salida); }
-.riel .tema:hover { background: rgba(255, 246, 238, 0.08); color: var(--riel-claro); }
+.riel .tema:hover { background: rgba(246, 244, 255, 0.08); color: var(--riel-claro); }
 .riel .tema:active { transform: rotate(-30deg) scale(0.92); }
 .riel .escudo { color: color-mix(in oklab, var(--riel-texto) 60%, transparent); display: grid; }
 .riel :focus-visible { outline-color: var(--riel-acento); }
@@ -478,9 +479,9 @@ table.archivos { width: 100%; border-collapse: collapse; }
   padding: 36px 44px; border-radius: var(--radio); background: var(--tarjeta); outline: 1px solid var(--linea); outline-offset: -1px; box-shadow: var(--sombra); }
 .mesa::before { content: ""; position: absolute; left: -10%; top: 50%; width: 62%; aspect-ratio: 1; transform: translateY(-50%); pointer-events: none;
   background: radial-gradient(closest-side, color-mix(in oklab, var(--acento) 16%, transparent), transparent); }
-.sd { position: relative; width: 200px; display: block; filter: drop-shadow(0 18px 22px rgba(60, 30, 15, 0.22)); animation: insertar 900ms var(--ease-salida) both; }
+.sd { position: relative; width: 200px; display: block; filter: drop-shadow(0 18px 22px rgba(30, 20, 80, 0.24)); animation: insertar 900ms var(--ease-salida) both; }
 .sd .cuerpo-sd { fill: var(--riel); }
-.sd .contacto { fill: #d8a64a; }
+.sd .contacto { fill: #e9bf55; }
 .sd .etiqueta { fill: var(--acento); }
 .sd .letras { fill: var(--acento-texto); font: 700 30px var(--letra-titulo); letter-spacing: -0.02em; }
 .sd .cap { fill: var(--acento-texto); font: 600 12px var(--mono); opacity: .9; }

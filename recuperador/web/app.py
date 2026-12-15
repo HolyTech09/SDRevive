@@ -42,7 +42,7 @@ def barra_titulo(oscura: bool, titulo: str = "SDRevive") -> None:
             if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, atributo, ctypes.byref(si), ctypes.sizeof(si)) == 0:
                 break
         # DWMWA_CAPTION_COLOR (0x00BBGGRR, Windows 11): el fondo de la interfaz
-        color = ctypes.c_int(0x00151511 if oscura else 0x00F3F4F1)
+        color = ctypes.c_int(0x001F1012 if oscura else 0x00F8F2F3)
         ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(color), ctypes.sizeof(color))
     except Exception:           # noqa: BLE001 - es solo estética
         pass
