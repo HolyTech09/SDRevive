@@ -261,6 +261,8 @@ input, textarea { font: inherit; caret-color: var(--acento); }
   background: color-mix(in oklab, var(--acento-suave) 85%, transparent); display: grid; place-items: center;
   font: 600 16px var(--letra-titulo); color: var(--acento-tinta); z-index: 20; backdrop-filter: blur(4px); animation: soltar-entra 220ms var(--ease-salida); }
 @keyframes soltar-entra { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
+.fallo-seccion .marco-soltar { color: var(--mal); background: var(--mal-suave); }
+.fallo-seccion .detalle-fallo { font: 11.5px var(--mono); color: var(--muy-tenue); max-width: 52ch; overflow-wrap: anywhere; user-select: text; }
 .giro { width: 16px; height: 16px; border: 2px solid var(--hundido-2); border-top-color: var(--acento); border-radius: 50%; animation: giro .8s linear infinite; display: inline-block; vertical-align: middle; }
 @keyframes giro { to { transform: rotate(360deg); } }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 import { api, escuchar, type Estado, type Evento } from "./api";
 
 // ------------------------------------------------------------------ iconos (trazo 1.6, 18 px)
@@ -274,4 +274,25 @@ export function useSoltar(activa: boolean, alSoltar: (rutas: string[]) => void) 
     };
   }, [activa]);
   return encima;
+}
+
+/** Si una sección falla al dibujarse, solo esa sección muestra el aviso: el riel y las demás
+ *  secciones siguen funcionando, y «Volver a abrirla» la arma de nuevo desde cero. */
+export class Resguardo extends Component<{ nombre: string; children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error(`Falló la sección ${this.props.nombre}:`, error, info.componentStack); }
+  render() {
+    const { error } = this.state;
+    if (!error) return this.props.children;
+    return (
+      <div className="vacio fallo-seccion" role="alert"><div>
+        <div className="marco-soltar"><Icono n="aviso" t={28} /></div>
+        <h3>Algo falló al mostrar «{this.props.nombre}»</h3>
+        <p>Tus archivos no se tocaron y el resto de la app sigue funcionando.</p>
+        <button className="boton principal" onClick={() => this.setState({ error: null })}>Volver a abrirla</button>
+        <code className="detalle-fallo">{error.message || String(error)}</code>
+      </div></div>
+    );
+  }
 }

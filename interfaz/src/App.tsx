@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, type Arranque } from "./api";
-import { Icono, SECCION_ICONO } from "./componentes";
+import { Icono, Resguardo, SECCION_ICONO } from "./componentes";
 import Convertir from "./secciones/Convertir";
 import Inicio from "./secciones/Inicio";
 import Mejorar from "./secciones/Mejorar";
@@ -101,11 +101,11 @@ export default function App() {
       </nav>
       {arranque ? <>
         <div style={{ display: actual === "inicio" ? "contents" : "none" }}>
-          <Inicio visible={actual === "inicio"} ir={(s) => setActual(s as Id)} ocupadas={ocupadas} />
+          <Resguardo nombre="Inicio"><Inicio visible={actual === "inicio"} ir={(s) => setActual(s as Id)} ocupadas={ocupadas} /></Resguardo>
         </div>
-        {SECCIONES.map(({ id, Comp }) => (
+        {SECCIONES.map(({ id, nombre, Comp }) => (
           <div key={id} data-s={id} style={{ display: actual === id ? "contents" : "none" }}>
-            <Comp arranque={arranque} visible={actual === id} ocupada={marcadores[id]} />
+            <Resguardo nombre={nombre}><Comp arranque={arranque} visible={actual === id} ocupada={marcadores[id]} /></Resguardo>
           </div>
         ))}
       </> : <div className="vacio"><div><span className="giro" /></div></div>}
