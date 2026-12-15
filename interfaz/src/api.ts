@@ -71,6 +71,7 @@ export interface Api {
   cerrar_ventana(): Promise<boolean>;
   /** la copia de la tarjeta (imagen_disco*.img) que dejó «Rescatar fotos» en esa carpeta, si hay */
   copia_sugerida(carpeta: string): Promise<string | null>;
+  copia_sin_leer(copia: string): Promise<number | null>;
 }
 
 declare global {
@@ -131,6 +132,7 @@ function simulada(): Api {
     async mostrar_en_carpeta() { return true; },
     async cerrar_ventana() { return true; },
     async copia_sugerida(carpeta) { return carpeta ? `${carpeta}\\imagen_disco.img` : null; },
+    async copia_sin_leer() { return 0; },
     async discos() {
       await espera(300);
       return [{ numero: 2, nombre: "Tarjeta SD (E:)", tam: 3_904_000_000, tam_legible: "3.90 GB", letras: ["E:"], removible: true, sistema: false }];

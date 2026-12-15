@@ -82,6 +82,16 @@ class CtxSimple:
 # Resumen, filtro de tipos y mensajes en español llano
 # --------------------------------------------------------------------------
 
+
+_DISCO_DE_WINDOWS = trabajos._disco_de_windows
+
+
+@pytest.fixture(autouse=True)
+def _discos_simulados(monkeypatch):
+    """Las tarjetas de estas pruebas son simuladas: Windows no las lista."""
+    monkeypatch.setattr(trabajos, "_disco_de_windows", lambda d: d)
+
+
 def test_resumen_en_espanol_llano():
     def r(tipo, estado):
         return ResultadoArchivo("x", None if estado == FALLO else Path("a"), tipo, estado)
@@ -347,3 +357,18 @@ def test_cuadros_sueltos_siguen_siendo_saltos_breves(avi_sano, tmp_path):
     assert "verás saltos breves hacia 00:00, 00:10" in " ".join(diag.problemas)
     res = rv.reparar_video(roto, tmp_path / "sal")
     assert res.estado == OK and "se queda quieta un instante hacia 00:00, 00:10" in res.detalle, res.detalle
+
+
+def test_rescatar_no_se_fia_de_lo_que_dice_la_interfaz_del_disco(monkeypatch, tmp_path):
+    """La interfaz dice «tarjeta extraible», pero Windows dice que ese numero es el disco de
+    Windows: no se copia (y la copia no puede acabar dentro del disco que se lee)."""
+    monkeypatch.setattr(trabajos, "_disco_de_windows", _DISCO_DE_WINDOWS)
+    img, _pos = _tarjeta()
+    mentira = _disco(img)
+    real = Disco(mentira.numero, "Disco local", mentira.tam, ["C:"], False, True)
+    monkeypatch.setattr(discos, "listar_discos", lambda: [real])
+    with pytest.raises(RuntimeError, match="Windows"):
+        trabajos.trabajo_recuperar(CtxSimple(), mentira, tmp_path / "salida")
+    monkeypatch.setattr(discos, "listar_discos", lambda: [])
+    with pytest.raises(RuntimeError, match="ya no está conectada"):
+        trabajos.trabajo_recuperar(CtxSimple(), mentira, tmp_path / "salida")

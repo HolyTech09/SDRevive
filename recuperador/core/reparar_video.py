@@ -36,6 +36,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Optional
 
+from .seguridad import SOLO_LOCAL
 from . import seguridad
 from .tipos import (FALLO, OK, PARCIAL, Cancelado, Cancelador, Diagnostico,
                     ProgresoCb, ResultadoArchivo, ruta_unica, sin_progreso)
@@ -79,8 +80,11 @@ _TOLERANTE_AVI = ["-fflags", "+genpts+igndts", "-err_detect", "ignore_err"]
 # --------------------------------------------------------------------------
 
 def _ffmpeg() -> str:
-    import imageio_ffmpeg
-    return imageio_ffmpeg.get_ffmpeg_exe()
+    from .seguridad import ruta_ffmpeg
+    exe = ruta_ffmpeg()
+    if exe is None:
+        raise RuntimeError("No se encontró ffmpeg (debería venir con la aplicación).")
+    return exe
 
 
 def _fmt(seg: float) -> str:
@@ -230,7 +234,7 @@ class _Info:
 
 def _info(ruta: Path, extra: Optional[list[str]] = None) -> _Info:
     """Datos basicos del archivo segun 'ffmpeg -i' (no hay ffprobe)."""
-    orden = [_ffmpeg(), "-hide_banner", "-nostdin", *(extra or []), "-i", str(ruta)]
+    orden = [_ffmpeg(), "-hide_banner", "-nostdin", *(extra or []), *SOLO_LOCAL, "-i", str(ruta)]
     banderas = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     try:
         res = subprocess.run(orden, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -290,7 +294,7 @@ def _validar(ruta: Path, progreso: ProgresoCb = sin_progreso,
     info = _info(ruta)
     if not info.legible:
         return _Validacion(0, 0.0, ["no se puede abrir"], info)
-    c = _ejecutar(["-v", "error", "-i", str(ruta), "-map", "0:v:0", "-map", "0:a:0?", "-f", "null", "-"],
+    c = _ejecutar(["-v", "error", *SOLO_LOCAL, "-i", str(ruta), "-map", "0:v:0", "-map", "0:a:0?", "-f", "null", "-"],
                   duracion=info.duracion, progreso=progreso, mensaje=mensaje, cancel=cancel)
     errores = list(c.errores)
     if c.codigo != 0 and not errores:
@@ -872,7 +876,7 @@ def _cand_jpegs(ruta: Path, tmp: Path, formato: str, fps: float, progreso: Progr
     n = _extraer_jpegs(ruta, crudo, cancel)
     if n < 2:
         return None
-    cand = _generar(tmp, [["-f", "mjpeg", "-framerate", f"{fps:.6g}", "-i", str(crudo)]], formato,
+    cand = _generar(tmp, [["-f", "mjpeg", "-framerate", f"{fps:.6g}", *SOLO_LOCAL, "-i", str(crudo)]], formato,
                     "mjpeg", None, duracion=n / fps, progreso=_sub(progreso, 0.05, 1.0), cancel=cancel,
                     mapa_audio=None)
     if cand is not None:
@@ -1444,7 +1448,7 @@ def _suponer_audio(m, trozos: list[tuple[int, int]], tmp: Path, seg_video: Optio
         ref = _Ref("h264", [], audio="aac", frecuencia=frecuencia, canales=canales,
                    stsd_audio=_stsd_aac(frecuencia, canales), escala_audio=frecuencia)
         _escribir_mp4_audio(prueba, m, muestra, ref, cancel)
-        r = subprocess.run([_ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", "-i", str(prueba), "-map", "0:a:0",
+        r = subprocess.run([_ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", *SOLO_LOCAL, "-i", str(prueba), "-map", "0:a:0",
                             "-f", "s16le", "-ac", str(canales), "-"], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
         prueba.unlink(missing_ok=True)
         errores = r.stderr.decode(errors="replace").count("\n")
@@ -1487,19 +1491,19 @@ def _rescatar_audio(m, trozos: list[tuple[int, int]], ref: _Ref, tmp: Path,
                 total += t
         if total == 0:
             return None, 0.0, False
-        return (["-f", fmt, "-ar", str(ref.frecuencia), "-ac", str(canales), "-i", str(crudo)],
+        return (["-f", fmt, "-ar", str(ref.frecuencia), "-ac", str(canales), *SOLO_LOCAL, "-i", str(crudo)],
                 total / (bloque * ref.frecuencia), False)
     paquetes = tmp / "sonido_paquetes.mp4"
     paquetes.unlink(missing_ok=True)
     _escribir_mp4_audio(paquetes, m, trozos, ref, cancel)
-    c = _ejecutar(["-v", "error", "-i", str(paquetes), "-vn", "-map", "0:a:0", "-f", "s16le",
+    c = _ejecutar(["-v", "error", *SOLO_LOCAL, "-i", str(paquetes), "-vn", "-map", "0:a:0", "-f", "s16le",
                    "-ac", str(canales), "-ar", str(ref.frecuencia), str(crudo)],
                   cancel=cancel, parciales=(crudo,))
     paquetes.unlink(missing_ok=True)
     if not crudo.exists() or crudo.stat().st_size == 0:
         return None, 0.0, True
     seg = crudo.stat().st_size / (2 * canales * ref.frecuencia)
-    return (["-f", "s16le", "-ar", str(ref.frecuencia), "-ac", str(canales), "-i", str(crudo)],
+    return (["-f", "s16le", "-ar", str(ref.frecuencia), "-ac", str(canales), *SOLO_LOCAL, "-i", str(crudo)],
             seg, bool(c.errores))
 
 
@@ -1660,7 +1664,7 @@ def _reconstruir_sin_moov(ruta: Path, est: _Mp4, tmp: Path, formato: str, ref: O
     entrada = ["-f", "hevc" if ref.codec == "hevc" else "h264"]
     if ref.fps:
         entrada += ["-framerate", ref.fps]
-    entrada += ["-i", str(crudo)]
+    entrada += [*SOLO_LOCAL, "-i", str(crudo)]
     entradas = [entrada]
     if args_audio:
         entradas.append(args_audio)
@@ -2187,7 +2191,7 @@ def _medir_con_ffmpeg(ruta: Path, progreso: ProgresoCb, cancel: Optional[Cancela
     if not info.legible:
         return DanoVideo()
     cuenta = _ContadorErrores()
-    c = _ejecutar(["-v", "error", "-stats_period", "0.1", "-i", str(ruta), "-map", "0:v:0",
+    c = _ejecutar(["-v", "error", "-stats_period", "0.1", *SOLO_LOCAL, "-i", str(ruta), "-map", "0:v:0",
                    "-map", "0:a:0?", "-f", "null", "-"],
                   duracion=info.duracion, progreso=progreso, mensaje=mensaje, cancel=cancel, al_error=cuenta)
     fps = info.fps or 0.0
@@ -2209,7 +2213,7 @@ def _contar_legibles(ruta: Path, cancel: Optional[Cancelador]) -> Optional[int]:
     """Cuadros de video que un reproductor alcanza a LEER del archivo tal como esta
     (sin decodificar: es casi instantaneo). None si no se pudo averiguar."""
     try:
-        c = _ejecutar(["-v", "error", "-i", str(ruta), "-map", "0:v:0", "-c", "copy", "-f", "null", "-"],
+        c = _ejecutar(["-v", "error", *SOLO_LOCAL, "-i", str(ruta), "-map", "0:v:0", "-c", "copy", "-f", "null", "-"],
                       cancel=cancel)
     except OSError:
         return None
@@ -2235,7 +2239,7 @@ def _dano_de_plan(ruta: Path, avi: _Avi, plan: _PlanAvi, cancel: Optional[Cancel
     if any(f["tipo"] == b"auds" and f.get("formato", 1) not in (1, 6, 7) for f in avi.flujos):
         cuenta = _ContadorErrores()
         try:
-            _ejecutar(["-v", "error", "-i", str(ruta), "-vn", "-map", "0:a:0?", "-f", "null", "-"],
+            _ejecutar(["-v", "error", *SOLO_LOCAL, "-i", str(ruta), "-vn", "-map", "0:a:0?", "-f", "null", "-"],
                       cancel=cancel, al_error=cuenta)
         except OSError:
             pass
@@ -2451,7 +2455,7 @@ def _sustituir_cuadros(ruta: Path, avi: _Avi, plan_c: _PlanAvi, tmp: Path, forma
         return None
     try:
         inf = _info(rehecho)
-        c = _generar(tmp, [["-i", str(rehecho)]], formato, inf.vcodec, inf.acodec, duracion=n / avi.fps,
+        c = _generar(tmp, [[*SOLO_LOCAL, "-i", str(rehecho)]], formato, inf.vcodec, inf.acodec, duracion=n / avi.fps,
                      progreso=_sub(progreso, 0.35, 1.0), cancel=cancel)
     finally:
         rehecho.unlink(missing_ok=True)
@@ -2521,7 +2525,7 @@ def _reparar_avi(ruta: Path, tmp: Path, formato: str, progreso: ProgresoCb,
         progreso = _sub(progreso, 0.2, 1.0)
     # 1. contenedor integro: remux directo
     if avi and not avi.truncado and avi.con_indice and info.legible:
-        plan.cand = _generar(tmp, [["-i", str(ruta)]], formato, info.vcodec, info.acodec,
+        plan.cand = _generar(tmp, [[*SOLO_LOCAL, "-i", str(ruta)]], formato, info.vcodec, info.acodec,
                              duracion=plan.esperada, progreso=_sub(progreso, 0.0, 0.5), cancel=cancel)
         if bien(plan.cand):
             return plan
@@ -2533,7 +2537,7 @@ def _reparar_avi(ruta: Path, tmp: Path, formato: str, progreso: ProgresoCb,
         datos = _reconstruir_avi(ruta, rehecho, cancel, avi)
         if datos:
             inf2 = _info(rehecho)
-            c = _generar(tmp, [["-i", str(rehecho)]], formato, inf2.vcodec, inf2.acodec,
+            c = _generar(tmp, [[*SOLO_LOCAL, "-i", str(rehecho)]], formato, inf2.vcodec, inf2.acodec,
                          duracion=datos["cuadros"] / fps, progreso=_sub(progreso, 0.52, 0.75), cancel=cancel)
             if c is not None and datos["perdidos"]:
                 c.perdidas.append("había un tramo dañado en medio que no se pudo aprovechar")
@@ -2547,7 +2551,7 @@ def _reparar_avi(ruta: Path, tmp: Path, formato: str, progreso: ProgresoCb,
             return plan
     # 2b. ffmpeg tolerante sobre el original
     if info.legible and (plan.cand is None or plan.cand.errores or not (avi and avi.intra)):
-        c = _generar(tmp, [_TOLERANTE_AVI + ["-i", str(ruta)]], formato, info.vcodec, info.acodec,
+        c = _generar(tmp, [_TOLERANTE_AVI + [*SOLO_LOCAL, "-i", str(ruta)]], formato, info.vcodec, info.acodec,
                      duracion=plan.esperada or info.duracion, progreso=_sub(progreso, 0.75, 0.9), cancel=cancel)
         if c is not None and info.acodec and not c.con_audio:
             c.perdidas.append("video sin sonido")
@@ -2570,12 +2574,12 @@ def _reparar_mp4(ruta: Path, tmp: Path, formato: str, referencia: Optional[Path]
         if info.legible:
             if not est.mdat_cortado:
                 # 1. integro: remux
-                plan.cand = _generar(tmp, [["-i", str(ruta)]], formato, info.vcodec, info.acodec,
+                plan.cand = _generar(tmp, [[*SOLO_LOCAL, "-i", str(ruta)]], formato, info.vcodec, info.acodec,
                                      duracion=info.duracion, progreso=_sub(progreso, 0.0, 0.5), cancel=cancel)
                 if plan.cand is not None and not plan.cand.errores and not plan.cand.origen_malo:
                     return plan
             # 4. datos cortados o dañados: hasta donde haya
-            c = _generar(tmp, [_TOLERANTE + ["-i", str(ruta)]], formato, info.vcodec, info.acodec,
+            c = _generar(tmp, [_TOLERANTE + [*SOLO_LOCAL, "-i", str(ruta)]], formato, info.vcodec, info.acodec,
                          duracion=info.duracion, progreso=_sub(progreso, 0.5, 1.0), cancel=cancel)
             if c is not None and info.acodec and not c.con_audio:
                 c.perdidas.append("video sin sonido")
@@ -2617,12 +2621,12 @@ def _reparar_generico(ruta: Path, tipo: str, tmp: Path, formato: str, progreso: 
     info = _info(ruta)
     if info.legible:
         plan.esperada = info.duracion
-        plan.cand = _generar(tmp, [["-i", str(ruta)]], formato, info.vcodec, info.acodec,
+        plan.cand = _generar(tmp, [[*SOLO_LOCAL, "-i", str(ruta)]], formato, info.vcodec, info.acodec,
                              duracion=info.duracion, progreso=_sub(progreso, 0.0, 0.5), cancel=cancel)
         ok = (plan.cand is not None and not plan.cand.errores and not plan.cand.origen_malo and
               (plan.esperada is None or plan.cand.duracion >= plan.esperada - _tolerancia(plan.esperada)))
         if not ok:
-            c = _generar(tmp, [_TOLERANTE + ["-i", str(ruta)]], formato, info.vcodec, info.acodec,
+            c = _generar(tmp, [_TOLERANTE + [*SOLO_LOCAL, "-i", str(ruta)]], formato, info.vcodec, info.acodec,
                          duracion=info.duracion, progreso=_sub(progreso, 0.5, 0.9), cancel=cancel)
             plan.cand = _mejor(plan.cand, c)
         if plan.cand is not None and info.acodec and not plan.cand.con_audio:
@@ -2847,7 +2851,7 @@ def convertir_video(ruta: Path, carpeta_salida: Path, formato: str,
                                 "No se puede abrir el video. Si está dañado, prueba antes a repararlo.")
     tmp = _carpeta_temporal(carpeta_salida)
     try:
-        cand = _generar(tmp, [["-i", str(ruta)]], fmt, info.vcodec, info.acodec, duracion=info.duracion,
+        cand = _generar(tmp, [[*SOLO_LOCAL, "-i", str(ruta)]], fmt, info.vcodec, info.acodec, duracion=info.duracion,
                         progreso=progreso, cancel=cancel)
         if cand is None:
             return ResultadoArchivo(str(ruta), None, tipo, FALLO,

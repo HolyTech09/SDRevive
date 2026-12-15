@@ -133,6 +133,7 @@ def trabajo_recuperar(ctx: Contexto, origen: Union[Disco, Path], salida: Path,
     inicio = 0.0
     sectores_malos = None
     if isinstance(origen, Disco):
+        origen = _disco_de_windows(origen)
         if origen.sistema:
             raise RuntimeError("No se puede copiar el disco donde está Windows.")
         discos = _motor("discos")
@@ -425,8 +426,18 @@ def trabajo_mejorar(ctx: Contexto, rutas: Sequence[Path], salida: Path, opciones
         ctx.resultado(res)
 
 
+def _disco_de_windows(disco: Disco) -> Disco:
+    """Lo que diga la interfaz no basta: el disco se vuelve a pedir a Windows por su numero (si
+    entretanto se cambio de tarjeta, no mide lo mismo y no se toca). Lo que vale despues (si es
+    el de Windows, si es extraible, sus letras) es lo que dice Windows, no la interfaz."""
+    real = next((d for d in _motor("discos").listar_discos() if d.numero == disco.numero), None)
+    if real is None or real.tam != disco.tam:
+        raise RuntimeError("La tarjeta ya no está conectada (o se cambió por otra). Pulsa «Volver a buscar».")
+    return real
+
+
 def trabajo_tarjeta(ctx: Contexto, accion: str, disco: Disco, copia: Optional[Path] = None,
-                    completa: bool = True) -> dict:
+                    completa: bool = True, aceptar_huecos: bool = False) -> dict:
     """Revisar o reparar una tarjeta (recuperador.core.salud_tarjeta).
 
     accion: diagnosticar (solo lee) | solo_lectura | corregir | probar | formatear.
@@ -434,23 +445,21 @@ def trabajo_tarjeta(ctx: Contexto, accion: str, disco: Disco, copia: Optional[Pa
     st = _motor("salud_tarjeta")
     # lo que diga la interfaz no basta: el disco se vuelve a pedir a Windows por su numero
     # (si entretanto se cambio de tarjeta, no mide lo mismo y no se toca)
-    real = next((d for d in _motor("discos").listar_discos() if d.numero == disco.numero), None)
-    if real is None or real.tam != disco.tam:
-        raise RuntimeError("La tarjeta ya no está conectada (o se cambió por otra). Pulsa «Volver a buscar».")
-    disco = real
+    disco = _disco_de_windows(disco)
     if accion == "diagnosticar":
         return st.diagnosticar(disco, copia, progreso=ctx.progreso)
     ctx.progreso(0.0, "Comprobando que la copia de la tarjeta está completa…")
     if accion == "solo_lectura":
-        r = st.quitar_solo_lectura(disco, copia)
+        r = st.quitar_solo_lectura(disco, copia, aceptar_huecos=aceptar_huecos)
     elif accion == "corregir":
         ctx.progreso(0.2, "Corrigiendo el sistema de archivos (chkdsk)…")
-        r = st.corregir(disco, copia)
+        r = st.corregir(disco, copia, aceptar_huecos=aceptar_huecos)
     elif accion == "formatear":
         ctx.progreso(0.2, "Formateando…")
-        r = st.formatear(disco, copia)
+        r = st.formatear(disco, copia, aceptar_huecos=aceptar_huecos)
     elif accion == "probar":
-        r = st.probar_y_dejar_lista(disco, copia, ctx.progreso, ctx.cancel, completa=completa)
+        r = st.probar_y_dejar_lista(disco, copia, ctx.progreso, ctx.cancel, completa=completa,
+                                    aceptar_huecos=aceptar_huecos)
     else:
         raise ValueError(f"acción desconocida: {accion}")
     ctx.progreso(1.0, "Listo")

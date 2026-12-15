@@ -249,9 +249,9 @@ Verifiable integration details:
 non-elevated Explorer, send drag-and-drop messages to an elevated one. The bridge detects this
 with `IsUserAnAdmin` (`puente.py:es_administrador`) and reports it in `arranque()["administrador"]`.
 With that, the sections disable `useSoltar` and change the text: «Agrega tus videos…» (Add your videos…) instead of
-«Arrastra aquí…» (Drag here…) (`Mejorar.tsx`, `Reparar.tsx`, `Convertir.tsx`). The installer, on the other hand, is
-per-user (`PrivilegesRequired=lowest`) and opens the program at the end with `shellexec`, so that
-Windows can show the elevation prompt.
+«Arrastra aquí…» (Drag here…) (`Mejorar.tsx`, `Reparar.tsx`, `Convertir.tsx`). The installer asks for permissions
+and puts the program in «Program Files» (`PrivilegesRequired=admin`, see §3.10); it opens the
+program at the end with `shellexec`, so that Windows can show the elevation prompt.
 
 **No sleep.** `servicio/energia.py:sin_suspender` calls
 `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` on entry and
@@ -274,8 +274,8 @@ a `Shell_NotifyIconW(NIM_ADD)` balloon appears. The balloon is removed after 12 
    `.exe`). The `assert` in the `.spec` requires the interface to be already built. `PySide6`,
    `tkinter`, `torch`, `scipy`, `pandas`, `pytest`, etc. are excluded. It has `upx=False` in both `EXE` and
    `COLLECT`, `console=False`, an icon and `version.txt` with publisher data.
-3. Inno Setup 6 (`empaquetado/instalador.iss`) installs per user
-   (`PrivilegesRequired=lowest`, with the "for all users" option via a dialog), x64 only, on Windows
+3. Inno Setup 6 (`empaquetado/instalador.iss`) installs for the whole machine in «Program Files»
+   (`PrivilegesRequired=admin`; it used to be per user, see §3.10), x64 only, on Windows
    10 1809 or later (`MinVersion=10.0.17763`), with `lzma2/ultra64` compression.
 
 **Rename while keeping the AppId** (`1ea1957`). The application went from «Recuperador» to
@@ -325,13 +325,52 @@ explains it with a specific message.
 - **Synthetic images only** (`054fd9a`). Five screenshots and two previews showing
   people were deleted. The mock API samples were regenerated from synthetic videos.
 
+### 3.10 Security
+
+A security audit of the code (December 2026) started from two threats: **hostile bytes** (a card,
+a copy or a file crafted on purpose) and **an unprivileged program** on the same computer that
+wants to take advantage of SDRevive running as administrator. It found no code execution from
+the UI and no paths escaping their folder; what changed, each with its test
+(`tests/test_seguridad.py`, `test_salud_tarjeta.py`, `test_web.py`):
+
+- **Installer in «Program Files»** (`PrivilegesRequired=admin`). Per user it went to
+  `%LOCALAPPDATA%\Programs`, where any unprivileged program could change a file of the program and
+  run as administrator on the next start. Updating removes that old copy.
+- **No program is looked up by name.** diskpart, chkdsk, PowerShell and Explorer use the full path
+  of the Windows folder (`seguridad.programa_de_windows`); ffmpeg is always the one shipped with
+  the application (`seguridad.ruta_ffmpeg`), ignoring `IMAGEIO_FFMPEG_EXE`; PowerShell only loads
+  Windows modules (`entorno_powershell`), and `RECUPERADOR_DEV` does nothing in the executable
+  (`app.modo_desarrollo`). diskpart gets its commands on standard input, with no script in `%TEMP%`
+  that another program could change before it reads it.
+- **The bridge only opens results.** `Api.abrir` accepts folders and photos, videos or sounds that
+  exist on the computer; never a program, a shortcut or a network path.
+- **Content Security Policy** in the built UI (`vite.config.ts`): only its own files, no
+  connections, frames, forms or plugins. The real-window test checks that it blocks nothing the app
+  uses.
+- **ffmpeg only opens local files** (`-protocol_whitelist file,pipe` before each `-i`).
+- **One lock for Pillow** (`tipos.CANDADO_PILLOW`). The option that accepts truncated photos is
+  global; with separate locks, «Revisar» (Check) in one thread made a truncated photo pass as whole
+  while «Rescatar fotos» was checking it in another (a false OK).
+- **Names from the card**: besides separators, Windows device names in any form (`CON.x.jpg`,
+  `COM¹`, `CONIN$`) and invisible characters that reverse the text are rejected; and nothing is
+  ever written through a link (`ruta_unica` with `lexists`).
+- **Rescue asks Windows again** for the disk, as «Revisar tarjeta» already did: if the number is
+  now the Windows disk, it is not copied.
+- **Own fuzzing**: 16 synthetic cards damaged at random (also in the boot sector, FAT and
+  directories). It found a false OK no test saw: in a PNG, reading the date (`getexif`) loads the
+  image internally and swallows the error, and the strict load after it no longer checked
+  anything. Now it decodes first (`recuperacion._decodificar`).
+
+The changes to «Revisar tarjeta» (old copy, seal, unread zones, card swapped during the test) are
+in article 9.
+
 ## 4. Implementation
 
 | Piece | File:function | Lines |
 |---|---|---|
 | Launcher with failure messages | `app.py:main`, `_avisar_fallo`, `_caja_mensaje` | 64 |
 | Contract | `recuperador/core/tipos.py` (`ResultadoArchivo`, `Cancelador`, `ruta_unica`) | 81 |
-| Path safety | `recuperador/core/seguridad.py:motivo_salida_insegura` | 66 |
+| Path and program safety | `recuperador/core/seguridad.py:motivo_salida_insegura`, `programa_de_windows`, `ruta_ffmpeg`, `SOLO_LOCAL` | 113 |
 | Windowless jobs | `recuperador/servicio/trabajos.py:trabajo_recuperar`, `trabajo_reparar`, `trabajo_convertir`, `trabajo_mejorar`, `trabajo_diagnosticar`, `_acepta`, `_motor` | 363 |
 | Utilities (summary, estimator, plain messages) | `recuperador/servicio/utiles.py:resumen`, `Estimador`, `mensaje_llano` | 309 |
 | Sleep prevention | `recuperador/servicio/energia.py:sin_suspender` | 34 |
@@ -504,8 +543,9 @@ with a test that failed before the fix. They are kept here as a lesson.
   instante y el antivirus no lo frena» (opens instantly and the antivirus does not slow it down). A single file is unpacked into `%TEMP%` every time
   it is opened.
 - **UPX**: discarded because of the antivirus risk.
-- **Per-machine installer with privileges**: installing per user without privileges and
-  elevating only the program was preferred.
+- **Per-user installer without privileges**: it was the first choice (elevate only the program),
+  and it was dropped in the security audit: a program that runs as administrator cannot live in a
+  folder that any of the user's programs can change (§3.10).
 
 ### 6.5 Possible variants
 

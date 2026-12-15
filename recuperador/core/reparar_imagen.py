@@ -31,7 +31,7 @@ from typing import Optional
 from PIL import Image, ImageChops, ImageFile, ImageOps, ImageStat
 
 from . import seguridad
-from .tipos import FALLO, OK, PARCIAL, Diagnostico, ResultadoArchivo, ruta_unica
+from .tipos import CANDADO_PILLOW, FALLO, OK, PARCIAL, Diagnostico, ResultadoArchivo, ruta_unica
 
 FORMATOS_SALIDA_IMAGEN: list[str] = ["JPG", "PNG", "TIFF", "WEBP", "BMP"]
 
@@ -52,7 +52,6 @@ _TAM_MAX = 1536 * 1024 * 1024     # mas grande que esto no es una foto razonable
 _PIXELES_MAX = Image.MAX_IMAGE_PIXELS or 89_478_485    # por encima, Pillow lo trata como bomba
 _CRUDO_MAX = 1 << 30              # tope de memoria para los datos descomprimidos de un PNG
 
-_candado = threading.Lock()       # LOAD_TRUNCATED_IMAGES es global en Pillow
 
 _RE_MARCA = re.compile(rb"\xff+([^\x00\xff])")
 _RE_FIN = re.compile(rb"\xff+[^\x00\xff\xd0-\xd7]")
@@ -150,7 +149,7 @@ class _Escaneo:
 # ---------------------------------------------------------------------------
 def _abrir(d: bytes, estricto: bool, todos: bool = False) -> Optional[Image.Image]:
     """Decodifica por completo. estricto=False acepta archivos cortados."""
-    with _candado:
+    with CANDADO_PILLOW:
         previo = ImageFile.LOAD_TRUNCATED_IMAGES
         ImageFile.LOAD_TRUNCATED_IMAGES = not estricto
         try:
@@ -581,8 +580,10 @@ def _ffmpeg_revisar(d: bytes) -> Optional[tuple[bool, Optional[int]]]:
     global _ffmpeg_exe
     try:
         if _ffmpeg_exe is None:
-            import imageio_ffmpeg
-            _ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+            from .seguridad import ruta_ffmpeg
+            _ffmpeg_exe = ruta_ffmpeg()
+            if _ffmpeg_exe is None:
+                return None
         banderas = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
         p = subprocess.run(
             [_ffmpeg_exe, "-hide_banner", "-v", "warning", "-f", "jpeg_pipe", "-i", "-",
@@ -885,7 +886,7 @@ def _secuencia_mcu(tablas: bytes, dri: Optional[bytes], cuerpo: bytes, ids: list
     ancho = k * 8 * h
     alto = (65500 // (8 * v)) * 8 * v
     d = b"\xff\xd8" + tablas + _crear_sof(alto, ancho, ids, h, v) + (dri or b"") + cuerpo
-    with _candado:
+    with CANDADO_PILLOW:
         previo = ImageFile.LOAD_TRUNCATED_IMAGES
         ImageFile.LOAD_TRUNCATED_IMAGES = True
         try:

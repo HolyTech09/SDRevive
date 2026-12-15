@@ -28,6 +28,12 @@ const ESTADO: Record<string, [string, string]> = {
   sana: ["Sana", "ok"], lenta: ["Lenta para video", "aviso"], falsa: ["Falsa", "mal"], "dañada": ["Dañada", "mal"],
 };
 
+function legible(n: number): string {
+  for (const [u, t] of [["GB", 1e9], ["MB", 1e6], ["KB", 1e3]] as const)
+    if (n >= t) return `${(n / t).toFixed(1).replace(/\.0$/, "")} ${u}`;
+  return `${n} bytes`;
+}
+
 export default function Tarjeta({ arranque, visible, ocupada }:
   { arranque: Arranque; visible: boolean; ocupada: (b: boolean) => void }) {
   const [discos, setDiscos] = useState<Disco[] | null>(null);
@@ -36,6 +42,7 @@ export default function Tarjeta({ arranque, visible, ocupada }:
   const [accion, setAccion] = useState<Accion>("diagnosticar");
   const [completa, setCompleta] = useState<"si" | "no">("si");
   const [confirmar, setConfirmar] = useState(false);
+  const [sinLeer, setSinLeer] = useState(0);        // bytes de la tarjeta que la copia no pudo leer
   const [informe, setInforme] = useState<Informe | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pedida, setPedida] = useState<Accion>("diagnosticar");
@@ -63,7 +70,8 @@ export default function Tarjeta({ arranque, visible, ocupada }:
     setConfirmar(false);
     setInforme(null);
     setPedida(accion);
-    const e = await empezar("tarjeta", { accion, origen: disco, copia: copia || null, completa: completa === "si" });
+    const e = await empezar("tarjeta", { accion, origen: disco, copia: copia || null, completa: completa === "si",
+      aceptar_huecos: sinLeer > 0 });
     setError(e);
   };
 
@@ -123,7 +131,11 @@ export default function Tarjeta({ arranque, visible, ocupada }:
             ? <div className="aviso mal"><Icono n="aviso" t={14} />{BORRAN.has(accion) ? "Esto borra todo lo de la tarjeta." : "Esto escribe en la tarjeta."} Solo con la copia hecha.</div>
             : <div className="aviso"><Icono n="escudo" t={14} />Revisar solo lee: no cambia nada.</div>}
           <button className={`boton principal${escribe ? " peligro" : ""}`} disabled={!listo}
-            onClick={() => (escribe ? setConfirmar(true) : lanzar())}>
+            onClick={async () => {
+              if (!escribe) return lanzar();
+              setSinLeer((await (await api()).copia_sin_leer(copia)) ?? 0);
+              setConfirmar(true);
+            }}>
             {ACCIONES.find((a) => a.valor === accion)!.titulo}</button>
         </div>
       </aside>
@@ -136,7 +148,14 @@ export default function Tarjeta({ arranque, visible, ocupada }:
         <Dialogo titulo={`¿${ACCIONES.find((a) => a.valor === accion)!.titulo} en ${disco.nombre} (${disco.tam_legible})?`}
           texto={CONFIRMAR[accion]} cerrar={() => setConfirmar(false)} cerrarTexto="No, cancelar"
           acciones={<button className="boton principal peligro" onClick={lanzar}>
-            {BORRAN.has(accion) ? `Sí, borrar todo en ${disco.nombre}` : "Sí, escribir en la tarjeta"}</button>} />
+            {sinLeer > 0 ? `Sí, aunque falten ${legible(sinLeer)}`
+              : BORRAN.has(accion) ? `Sí, borrar todo en ${disco.nombre}` : "Sí, escribir en la tarjeta"}</button>}>
+          {sinLeer > 0 && (
+            <p className="aviso-fuerte"><Icono n="aviso" t={16} /><span>A la copia le faltan <b>{legible(sinLeer)}</b> que
+              no se pudieron leer de la tarjeta. Después de esto ya no se podrán intentar con otro lector: si te
+              importan, prueba antes a copiarla otra vez en «Rescatar fotos» con otro lector.</span></p>
+          )}
+        </Dialogo>
       )}
     </div>
   );

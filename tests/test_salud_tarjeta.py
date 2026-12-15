@@ -326,3 +326,99 @@ def test_el_trabajo_sin_copia_no_escribe(monkeypatch):
     monkeypatch.setattr(st, "_diskpart", lambda *a, **k: pytest.fail("no debía escribir"))
     with pytest.raises(st.SinCopia):
         trabajos.trabajo_tarjeta(_Ctx(), "formatear", tarjeta, None)
+
+
+# ------------------------------------------------------------------ candados (auditoria de seguridad)
+
+def _tarjeta_con_fotos(n_fotos: int, tam_foto: int = 200_000) -> bytes:
+    """Un FAT32 de unos 8 MB con `n_fotos` fotos: la segunda version tiene una foto mas, como
+    una tarjeta a la que se le siguieron tomando fotos despues de copiarla."""
+    im = ImagenFat("FAT32", 16000)
+    for k in range(n_fotos):
+        im.archivo(f"DSC{k:05d}.JPG", b"\xff\xd8\xff\xe1" + bytes([k + 1]) * tam_foto)
+    return im.bytes()
+
+
+def test_copia_vieja_no_vale_si_la_tarjeta_tiene_fotos_nuevas(tmp_path):
+    """La copia del lunes no protege las fotos del martes: unos sectores sueltos coinciden,
+    pero la tabla de archivos ya no. Formatear con ella borraria las fotos nuevas."""
+    lunes, martes = _tarjeta_con_fotos(1, 12_000), _tarjeta_con_fotos(2, 12_000)
+    assert len(lunes) == len(martes)
+    copia = _copia(tmp_path, lunes)
+    with pytest.raises(st.SinCopia):
+        st.exigir_copia(_disco(len(martes)), copia, DiscoSimulado(martes).leer)
+    st.exigir_copia(_disco(len(lunes)), copia, DiscoSimulado(lunes).leer)   # la de ese dia si vale
+
+
+def test_el_sello_no_vale_si_despues_se_graban_fotos(tmp_path):
+    """Tras formatear con SDRevive la tarjeta vuelve a la camara: el sello ya no puede servir
+    para borrarla otra vez sin copia."""
+    datos = _datos(16 * MIB)
+    copia = _copia(tmp_path, datos)
+    tarjeta = bytearray(datos)
+    recien = _tarjeta_con_fotos(0)
+    con_fotos = _tarjeta_con_fotos(1)
+
+    def diskpart(lineas, limite=0):            # formato: tabla al principio y volumen a 4 MiB
+        tarjeta[:] = bytes(len(tarjeta))
+        tarjeta[4 * MIB:4 * MIB + len(recien)] = recien
+        tarjeta[446:462] = bytes([0, 0, 0, 0, 0x0C, 0, 0, 0]) + (8192).to_bytes(4, "little") + \
+            (len(recien) // 512).to_bytes(4, "little")
+        tarjeta[510:512] = b"\x55\xaa"
+    leer = lambda p, n: bytes(tarjeta[p:p + n])  # noqa: E731
+    d = _disco(len(datos))
+    st.formatear(d, copia, leer=leer, diskpart=diskpart)
+    st.exigir_copia(d, copia, leer)               # recien formateada: el sello vale
+    tarjeta[4 * MIB:4 * MIB + len(con_fotos)] = con_fotos   # la camara grabo una foto
+    with pytest.raises(st.SinCopia):
+        st.exigir_copia(d, copia, leer)
+
+
+def test_copia_con_zonas_sin_leer_pide_permiso_aparte(tmp_path):
+    """Si la copia tiene zonas que no se pudieron leer, borrar la tarjeta quita la ultima
+    oportunidad de leerlas con otro lector: hace falta un si explicito, con la cifra."""
+    datos = _datos()
+    destino = tmp_path / "copia.img"
+    discos.crear_imagen(_disco(len(datos)), destino, lector=DiscoSimulado(datos, malos={4000, 4001}))
+    leer = DiscoSimulado(datos).leer
+    with pytest.raises(st.CopiaConHuecos) as e:
+        st.exigir_copia(_disco(len(datos)), destino, leer)
+    assert "1 KB" in str(e.value) or "KB" in str(e.value)
+    st.exigir_copia(_disco(len(datos)), destino, leer, aceptar_huecos=True)
+    assert st.bytes_sin_copiar(destino) == 1024
+
+
+def test_probar_no_formatea_si_se_cambio_la_tarjeta(tmp_path, reloj):
+    """Si a mitad de la prueba se pone otra tarjeta en el mismo lector, no se formatea ni se
+    sella: lo que hay ya no es lo que escribio esta prueba."""
+    datos = _datos()
+    copia = _copia(tmp_path, datos)
+    t = TarjetaSim(64 * MIB, reloj=reloj)
+    t.mem[:len(datos)] = datos
+    otra = TarjetaSim(64 * MIB, reloj=reloj)      # la que se lee al final: otra tarjeta
+    otra.mem[:len(datos)] = datos
+    ordenes = []
+    with pytest.raises(st.TarjetaNoApta):
+        st.probar_y_dejar_lista(_disco(len(datos)), copia, leer=otra.leer,
+                                diskpart=lambda l, limite=0: ordenes.append(l), abrir=lambda _d: t)
+    assert len(ordenes) == 1 and ordenes[0][-1] == "clean"          # solo el clean del principio
+    assert not Path(str(copia) + ".sdrevive.json").exists()
+
+
+def test_la_prueba_lleva_una_marca_de_esta_sesion():
+    a, b = st.patron(5, 4096, sesion=0x1234), st.patron(5, 4096, sesion=0x9999)
+    assert a != b and st._de_quien(a) == st._de_quien(b) == 5
+    assert st._es_de_la_sesion(a, 5, 0x1234) and not st._es_de_la_sesion(b, 5, 0x1234)
+    assert st.patron(5, 4096) == st.patron(5, 4096, sesion=0)
+
+
+def test_diskpart_recibe_las_ordenes_sin_archivo_temporal(monkeypatch):
+    """Un guion en %TEMP% lo puede cambiar otro programa sin permisos entre que se escribe y
+    diskpart (como administrador) lo lee."""
+    llamadas = []
+    monkeypatch.setattr(st, "_ejecutar", lambda args, entrada=None, limite=0: (llamadas.append((args, entrada)), (0, "ok"))[1])
+    monkeypatch.setattr(st.tempfile, "NamedTemporaryFile", lambda *a, **k: (_ for _ in ()).throw(AssertionError("archivo temporal")))
+    st._diskpart(["select disk 3", "clean"])
+    args, entrada = llamadas[0]
+    assert "/s" not in args and "select disk 3\nclean" in entrada
+    assert Path(args[0]).is_absolute() and args[0].lower().endswith("diskpart.exe")

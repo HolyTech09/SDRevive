@@ -15,6 +15,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Optional
 
+from .seguridad import SOLO_LOCAL
 from . import reparar_video as rv
 from .tipos import Cancelado, Cancelador, ProgresoCb
 
@@ -171,7 +172,7 @@ def mejorar(ruta: Path, salida: Path, v, op, destino: tuple[int, int], filtros_p
     try:
         from .mejorar import args_tramo, decodificar_en_gpu
         dec = subprocess.Popen([ffmpeg, "-hide_banner", "-nostdin", "-v", "error", *decodificar_en_gpu(v),
-                                *args_tramo(op), "-i", str(ruta), "-map", "0:v:0",
+                                *args_tramo(op), *SOLO_LOCAL, "-i", str(ruta), "-map", "0:v:0",
                                 "-vf", previos, "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"],
                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                creationflags=_banderas())
@@ -179,9 +180,9 @@ def mejorar(ruta: Path, salida: Path, v, op, destino: tuple[int, int], filtros_p
         orden = [ffmpeg, "-hide_banner", "-nostdin", "-n", "-v", "error",
                  "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w4}x{h4}", "-framerate", str(fps), "-i", "pipe:0"]
         if sonido:
-            orden += ["-i", str(sonido), "-map", "0:v:0", "-map", "1:a:0", "-shortest"]
+            orden += [*SOLO_LOCAL, "-i", str(sonido), "-map", "0:v:0", "-map", "1:a:0", "-shortest"]
         elif filtros_audio:
-            orden += [*args_tramo(op), "-i", str(ruta), "-map", "0:v:0", "-map", "1:a:0", "-af", filtros_audio, "-shortest"]
+            orden += [*args_tramo(op), *SOLO_LOCAL, "-i", str(ruta), "-map", "0:v:0", "-map", "1:a:0", "-af", filtros_audio, "-shortest"]
         else:
             orden += ["-map", "0:v:0"]
         hd = destino[1] >= 720 or destino[0] >= 1280

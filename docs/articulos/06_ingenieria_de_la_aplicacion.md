@@ -241,9 +241,9 @@ Detalles de integración comprobables:
 Explorador sin elevar, envíe mensajes de arrastrar y soltar a uno elevado. El puente lo detecta
 con `IsUserAnAdmin` (`puente.py:es_administrador`) y lo comunica en `arranque()["administrador"]`.
 Con eso las secciones desactivan `useSoltar` y cambian el texto: «Agrega tus videos…» en lugar de
-«Arrastra aquí…» (`Mejorar.tsx`, `Reparar.tsx`, `Convertir.tsx`). El instalador, en cambio, es
-por usuario (`PrivilegesRequired=lowest`) y abre el programa al final con `shellexec`, para que
-Windows pueda mostrar la petición de elevación.
+«Arrastra aquí…» (`Mejorar.tsx`, `Reparar.tsx`, `Convertir.tsx`). El instalador pide permisos y
+deja el programa en «Archivos de programa» (`PrivilegesRequired=admin`, ver §3.10); abre el
+programa al final con `shellexec`, para que Windows pueda mostrar la petición de elevación.
 
 **No suspender.** `servicio/energia.py:sin_suspender` llama a
 `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` al entrar y a
@@ -266,8 +266,8 @@ aparece una burbuja de `Shell_NotifyIconW(NIM_ADD)`. La burbuja se quita a los 1
    `.exe`). El `assert` del `.spec` exige la interfaz ya compilada. Se excluyen `PySide6`,
    `tkinter`, `torch`, `scipy`, `pandas`, `pytest`, etc. Lleva `upx=False` tanto en `EXE` como en
    `COLLECT`, `console=False`, icono y `version.txt` con datos de editor.
-3. Inno Setup 6 (`empaquetado/instalador.iss`) instala por usuario
-   (`PrivilegesRequired=lowest`, con la opción «para todos» por diálogo), solo x64, en Windows
+3. Inno Setup 6 (`empaquetado/instalador.iss`) instala para todo el equipo en «Archivos de
+   programa» (`PrivilegesRequired=admin`; antes era por usuario, ver §3.10), solo x64, en Windows
    10 1809 o posterior (`MinVersion=10.0.17763`), con compresión `lzma2/ultra64`.
 
 **Cambio de nombre conservando AppId** (`1ea1957`). La aplicación pasó de «Recuperador» a
@@ -317,13 +317,53 @@ explica con un texto específico.
 - **Solo imágenes sintéticas** (`054fd9a`). Se borraron cinco capturas y dos vistas previas con
   personas. Las muestras de la API simulada se regeneraron a partir de videos sintéticos.
 
+### 3.10 Seguridad
+
+Una auditoría de seguridad del código (diciembre de 2026) partió de dos amenazas: **bytes
+hostiles** (una tarjeta, una copia o un archivo manipulados a propósito) y **un programa sin
+permisos** en el mismo equipo que quiera aprovechar que SDRevive corre como administrador. No
+encontró ejecución de código desde la interfaz ni rutas que se escapen de su carpeta; lo que
+cambió, cada cosa con su prueba (`tests/test_seguridad.py`, `test_salud_tarjeta.py`, `test_web.py`):
+
+- **Instalador en «Archivos de programa»** (`PrivilegesRequired=admin`). Por usuario quedaba en
+  `%LOCALAPPDATA%\Programs`, donde cualquier programa sin permisos podía cambiar un archivo del
+  programa y ejecutarse como administrador en el siguiente arranque. Al actualizar se borra esa
+  copia vieja.
+- **Ningún programa se busca por su nombre.** diskpart, chkdsk, PowerShell y el Explorador van con
+  la ruta completa de la carpeta de Windows (`seguridad.programa_de_windows`); ffmpeg es siempre
+  el que trae la aplicación (`seguridad.ruta_ffmpeg`), sin hacer caso a `IMAGEIO_FFMPEG_EXE`;
+  PowerShell solo carga módulos de Windows (`entorno_powershell`), y `RECUPERADOR_DEV` no hace
+  nada en el ejecutable (`app.modo_desarrollo`). diskpart recibe las órdenes por la entrada
+  estándar, sin guion en `%TEMP%` que otro programa pudiera cambiar antes de que lo lea.
+- **El puente solo abre resultados.** `Api.abrir` acepta carpetas y fotos, videos o sonidos que
+  existan en el equipo; nunca un programa, un acceso directo ni una ruta de red.
+- **Política de contenido** en la interfaz compilada (`vite.config.ts`): solo sus propios
+  archivos, sin conexiones, marcos, formularios ni plugins. La prueba con la ventana real
+  comprueba que no bloquea nada de la app.
+- **ffmpeg solo abre archivos locales** (`-protocol_whitelist file,pipe` delante de cada `-i`).
+- **Un solo candado para Pillow** (`tipos.CANDADO_PILLOW`). La opción que acepta fotos cortadas
+  es global; con candados distintos, «Revisar» en un hilo hacía pasar por entera una foto
+  cortada que «Rescatar fotos» comprobaba en otro (un OK falso).
+- **Nombres de la tarjeta**: además de los separadores, se rechazan los dispositivos de Windows
+  en cualquier forma (`CON.x.jpg`, `COM¹`, `CONIN$`) y los caracteres invisibles que dan la vuelta
+  al texto; y nunca se escribe a través de un enlace (`ruta_unica` con `lexists`).
+- **Rescatar vuelve a preguntar a Windows** por el disco, como ya hacía «Revisar tarjeta»: si el
+  número ahora es el disco de Windows, no se copia.
+- **Fuzzing propio**: 16 tarjetas sintéticas dañadas al azar (también en arranque, FAT y
+  directorios). Encontró un OK falso que ninguna prueba veía: en un PNG, leer la fecha
+  (`getexif`) carga la imagen por dentro y se traga el error, y la carga estricta de después ya
+  no comprobaba nada. Ahora se decodifica primero (`recuperacion._decodificar`).
+
+Los cambios en «Revisar tarjeta» (copia vieja, sello, zonas sin leer, cambio de tarjeta a mitad
+de la prueba) están en el artículo 9.
+
 ## 4. Implementación
 
 | Pieza | Archivo:función | Líneas |
 |---|---|---|
 | Lanzador con avisos de fallo | `app.py:main`, `_avisar_fallo`, `_caja_mensaje` | 64 |
 | Contrato | `recuperador/core/tipos.py` (`ResultadoArchivo`, `Cancelador`, `ruta_unica`) | 81 |
-| Seguridad de rutas | `recuperador/core/seguridad.py:motivo_salida_insegura` | 66 |
+| Seguridad de rutas y programas | `recuperador/core/seguridad.py:motivo_salida_insegura`, `programa_de_windows`, `ruta_ffmpeg`, `SOLO_LOCAL` | 113 |
 | Trabajos sin ventana | `recuperador/servicio/trabajos.py:trabajo_recuperar`, `trabajo_reparar`, `trabajo_convertir`, `trabajo_mejorar`, `trabajo_diagnosticar`, `_acepta`, `_motor` | 363 |
 | Utilidades (resumen, estimador, mensajes llanos) | `recuperador/servicio/utiles.py:resumen`, `Estimador`, `mensaje_llano` | 309 |
 | Suspensión | `recuperador/servicio/energia.py:sin_suspender` | 34 |
@@ -496,8 +536,9 @@ con una prueba que fallaba antes del arreglo. Se dejan aquí como lección.
   instante y el antivirus no lo frena». Un único archivo se descomprime en `%TEMP%` cada vez que
   se abre.
 - **UPX**: descartado por el riesgo con los antivirus.
-- **Instalador por máquina con permisos**: se prefirió instalar por usuario sin permisos y
-  elevar solo el programa.
+- **Instalador por usuario sin permisos**: fue la primera opción (elevar solo el programa), y se
+  retiró en la auditoría de seguridad: un programa que corre como administrador no puede vivir
+  en una carpeta que cualquier programa del usuario puede cambiar (§3.10).
 
 ### 6.5 Variantes posibles
 

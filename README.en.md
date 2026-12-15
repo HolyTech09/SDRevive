@@ -213,8 +213,8 @@ Only cards, USB sticks and external drives are listed; never the Windows disk or
    leaves the program in `build/dist/SDRevive/` (`SDRevive.exe` and what it needs).
 3. With Inno Setup 6 (installed in `%LOCALAPPDATA%\Programs\Inno Setup 6`):
    `& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" empaquetado\instalador.iss`
-   produces `build\SDRevive-1.0.0-instalador.exe` (~92 MB; installs for your user only, without
-   asking for permissions, with a shortcut in the Start menu and, if you want, on the desktop; it is
+   produces `build\SDRevive-1.0.0-instalador.exe` (~92 MB; asks for permissions and installs in
+   «Program Files», with a shortcut in the Start menu and, if you want, on the desktop; it is
    uninstalled from Windows).
 
 To check an executable without opening the window: `SDRevive.exe --autoprueba informe.json [video]`

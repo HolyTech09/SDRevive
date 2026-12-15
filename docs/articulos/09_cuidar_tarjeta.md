@@ -21,19 +21,32 @@ Antes de esta sección, la aplicación solo rescataba el contenido. La sección 
 
 ## Lo que no se negocia
 
-Es la única parte que escribe en una tarjeta. Tres candados, todos en el motor y no en la
+Es la única parte que escribe en una tarjeta. Cuatro candados, todos en el motor y no en la
 interfaz:
 
 1. **Solo discos extraíbles** (`comprobar_apta`): nunca el disco de Windows ni uno interno.
    El trabajo vuelve a preguntar a Windows por el disco con su número y su tamaño
    (`trabajos.trabajo_tarjeta`): lo que mande la interfaz no basta.
-2. **Copia completa antes de escribir** (`exigir_copia`): tiene que existir la copia `.img` de
-   «Rescatar fotos», del mismo tamaño, con su mapa terminado, y sectores repartidos por toda la
-   copia (al menos uno con contenido) tienen que coincidir con la tarjeta (`copia_completa`). Después de una operación propia, la
-   tarjeta ya no coincide con la copia; para poder seguir (probar y luego formatear) se guarda
-   junto a la copia un sello con la huella del primer y del último MiB tal como quedaron
-   (`sellar`). Si alguien cambia la tarjeta entre medias, el sello ya no vale.
-3. **Confirmación** en la interfaz, que dice qué se va a borrar.
+2. **Copia completa de la tarjeta tal como está ahora** (`exigir_copia`): tiene que existir la
+   copia `.img` de «Rescatar fotos», del mismo tamaño y con su mapa terminado; su **índice
+   entero** tiene que ser idéntico al de la tarjeta (`regiones_indice`: primer y último MiB, y de
+   cada volumen el arranque, las FAT y la carpeta raíz; en exFAT, también el mapa de clústeres
+   ocupados), y 128 sectores repartidos por toda la copia (al menos uno con contenido) tienen que
+   coincidir (`copia_completa`). Comparar el índice entero es lo que pilla una **copia vieja**: si
+   después de copiarla se tomaron fotos nuevas, la FAT ya no es la misma aunque los datos nuevos
+   caigan lejos de cualquier muestra. Antes solo se comparaban 32 sectores sueltos (en una tarjeta
+   de 32 GB, uno cada ~1 GB), y una copia del lunes dejaba formatear la tarjeta con las fotos del
+   martes; lo encontró la auditoría de seguridad y lo cubre
+   `test_copia_vieja_no_vale_si_la_tarjeta_tiene_fotos_nuevas`.
+   Después de una operación propia, la tarjeta ya no coincide con la copia; para poder seguir
+   (probar y luego formatear) se guarda junto a la copia un sello con la huella de ese mismo
+   índice tal como quedó (`sellar`). Si después se graba, borra o mueve cualquier archivo, el
+   índice cambia y el sello ya no vale (antes la huella era solo del primer y del último MiB, que
+   tras formatear con alineación de 4 MiB casi nunca cambian).
+3. **Lo que no se pudo copiar, aparte.** Si la copia tiene zonas que no se pudieron leer,
+   escribir en la tarjeta quita la última oportunidad de leerlas con otro lector. Hace falta un sí
+   explícito que diga cuánto falta (`CopiaConHuecos`, «Sí, aunque falten 3.2 MB»).
+4. **Confirmación** en la interfaz, que dice qué se va a borrar.
 
 «Revisar» solo lee y no necesita nada de esto.
 
@@ -54,6 +67,12 @@ Es la misma idea que H2testw y F3: escribir toda la tarjeta y volver a leerla. C
 
 Se escribe todo antes de leer nada: si se leyera cada bloque justo después de escribirlo, una
 falsa que da la vuelta lo devolvería bien desde su caché y no se notaría.
+
+Cada prueba lleva además una **marca al azar** en la cabecera de sus bloques (`patron(…, sesion)`).
+Antes de formatear y de sellar, se leen unos bloques y tienen que llevar esa marca
+(`_sigue_siendo_la_probada`): si a mitad de una prueba de horas se puso otra tarjeta en el mismo
+lector (Windows le da el mismo número de disco), no se formatea ni se sella nada. Las órdenes de
+diskpart van por su entrada estándar, sin guion en `%TEMP%` que otro programa pudiera cambiar.
 
 La velocidad que importa para video es la **sostenida**: la mínima en tramos de 32 MiB, no la
 media. Se compara con lo que necesita una cámara (unos 2 MB/s una compacta en VGA o HD, 6 MB/s

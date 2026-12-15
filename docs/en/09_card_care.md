@@ -22,18 +22,31 @@ applies it.
 
 ## Non-negotiable
 
-It is the only part that writes to a card. Three locks, all in the engine and not in the UI:
+It is the only part that writes to a card. Four locks, all in the engine and not in the UI:
 
 1. **Removable disks only** (`comprobar_apta`): never the Windows disk or an internal one. The job
    asks Windows again for the disk by its number and size (`trabajos.trabajo_tarjeta`): what the
    UI sends is not enough.
-2. **A complete copy before writing** (`exigir_copia`): the `.img` copy from «Rescatar fotos» must
-   exist, be the same size, have a finished map, and sectors spread over the whole copy (at least
-   one with content) must match the card (`copia_completa`). After one of its own operations the
-   card no longer matches the copy; to be able to go on (test, then format) a seal with the hash
-   of the first and last MiB as they were left is stored next to the copy (`sellar`). If someone
-   changes the card in between, the seal no longer holds.
-3. **Confirmation** in the UI, stating what will be erased.
+2. **A complete copy of the card as it is now** (`exigir_copia`): the `.img` copy from «Rescatar
+   fotos» must exist, be the same size and have a finished map; its **whole index** must be
+   identical to the card's (`regiones_indice`: first and last MiB and, for each volume, the boot
+   sector, the FATs and the root folder; in exFAT, also the allocation bitmap), and 128 sectors
+   spread over the whole copy (at least one with content) must match (`copia_completa`). Comparing
+   the whole index is what catches an **old copy**: if new photos were taken after copying, the FAT
+   is no longer the same even if the new data falls far from any sample. Before, only 32 loose
+   sectors were compared (on a 32 GB card, one every ~1 GB), and Monday's copy let the card be
+   formatted with Tuesday's photos on it; the security audit found it and
+   `test_copia_vieja_no_vale_si_la_tarjeta_tiene_fotos_nuevas` covers it.
+   After one of its own operations the card no longer matches the copy; to be able to go on (test,
+   then format) a seal with the hash of that same index as it was left is stored next to the copy
+   (`sellar`). If any file is then written, deleted or moved, the index changes and the seal no
+   longer holds (before, the hash covered only the first and last MiB, which after formatting with
+   4 MiB alignment almost never change).
+3. **What could not be copied, separately.** If the copy has zones that could not be read, writing
+   to the card removes the last chance to read them with another reader. An explicit yes that says
+   how much is missing is required (`CopiaConHuecos`, «Sí, aunque falten 3.2 MB»: yes, even though
+   3.2 MB are missing).
+4. **Confirmation** in the UI, stating what will be erased.
 
 «Revisar» (Check) only reads and needs none of this.
 
@@ -54,6 +67,12 @@ reading:
 
 Everything is written before anything is read: if each block were read right after writing it, a
 wrap-around fake would return it correctly from its cache and it would go unnoticed.
+
+Each test also carries a **random mark** in the header of its blocks (`patron(…, sesion)`). Before
+formatting and sealing, a few blocks are read and must carry that mark (`_sigue_siendo_la_probada`):
+if another card was put in the same reader halfway through an hours-long test (Windows gives it the
+same disk number), nothing is formatted or sealed. diskpart's commands go through its standard
+input, with no script in `%TEMP%` that another program could change.
 
 The speed that matters for video is the **sustained** one: the minimum over 32 MiB stretches, not
 the average. It is compared with what a camera needs (about 2 MB/s for a compact in VGA or HD,

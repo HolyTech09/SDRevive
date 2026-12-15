@@ -22,6 +22,7 @@ import traceback
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from recuperador.core.seguridad import programa_de_windows
 from recuperador.core.tipos import FALLO, Cancelado, Cancelador, Disco, ResultadoArchivo
 from recuperador.servicio import energia, trabajos, utiles
 from recuperador.web import aviso_windows
@@ -136,6 +137,26 @@ def es_administrador() -> bool:
         return False
 
 
+
+def _ruta_local(ruta) -> Optional[Path]:
+    """`ruta` como ruta completa de este equipo, o None si es de red (una ruta UNC) o rara."""
+    texto = str(ruta or "").strip()
+    if not texto or texto.startswith(("\\\\", "//")) or "\x00" in texto:
+        return None
+    p = Path(texto)
+    if not p.is_absolute():
+        return None
+    try:
+        p = p.resolve()
+    except (OSError, RuntimeError):
+        return None
+    return None if str(p).startswith(("\\\\", "//")) else p
+
+
+def _es_medio(p: Path) -> bool:
+    t = p.suffix.upper().lstrip(".")
+    return t in utiles.TIPOS_FOTO or t in utiles.TIPOS_VIDEO or t in utiles.TIPOS_SONIDO
+
 class Api:
     """Lo que la pagina puede pedir. Los nombres son los de window.pywebview.api.*"""
 
@@ -231,18 +252,33 @@ class Api:
         return int(utiles.espacio_libre(Path(carpeta)))
 
     def abrir(self, ruta: str) -> bool:
+        """Abre un resultado con su programa de Windows. Solo carpetas y fotos, videos o sonidos
+        que existan en este equipo: nunca un programa, un acceso directo ni una ruta de red, por
+        mucho que lo pida la interfaz (la aplicacion corre como administrador)."""
+        p = _ruta_local(ruta)
+        if p is None or not (p.is_dir() or (p.is_file() and _es_medio(p))):
+            return False
         try:
-            os.startfile(str(ruta))          # noqa: S606 - abrir con el programa de Windows
+            os.startfile(str(p))          # noqa: S606 - abrir con el programa de Windows
             return True
         except OSError:
             return False
 
     def mostrar_en_carpeta(self, ruta: str) -> bool:
+        p = _ruta_local(ruta)
+        if p is None:
+            return False
         try:
-            subprocess.Popen(["explorer", "/select,", str(Path(ruta))])
+            subprocess.Popen([programa_de_windows("explorer"), "/select,", str(p)])
             return True
         except OSError:
             return False
+
+    def copia_sin_leer(self, copia: str) -> Optional[int]:
+        """Bytes de la tarjeta que no se pudieron leer al hacer esa copia (para avisar antes de
+        escribir en ella). None si no se sabe."""
+        from recuperador.core import salud_tarjeta
+        return salud_tarjeta.bytes_sin_copiar(Path(copia)) if copia else None
 
     # ------------------------------------------------------------ discos y videos
     def discos(self) -> list[dict]:
@@ -378,7 +414,8 @@ class Api:
                           list(o.get("letras") or []), bool(o.get("removible", False)), bool(o.get("sistema", False)))
             copia = Path(d["copia"]) if d.get("copia") else None
             return (lambda c: trabajos.trabajo_tarjeta(c, str(d.get("accion", "")), disco, copia,
-                                                       bool(d.get("completa", True)))), None
+                                                       bool(d.get("completa", True)),
+                                                       aceptar_huecos=d.get("aceptar_huecos") is True)), None
         if clase == "revisar":
             rutas = [Path(r) for r in d.get("rutas", [])]
             return (lambda c: trabajos.trabajo_diagnosticar(c, rutas)), None

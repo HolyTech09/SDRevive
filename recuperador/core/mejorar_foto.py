@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
+from .seguridad import SOLO_LOCAL
 from . import mejorar as mj
 from . import reparar_video as rv
 from . import seguridad
@@ -37,7 +38,7 @@ def _abrir(ruta: Path, tmp: Path):
         im.load()
     except Exception:       # noqa: BLE001 - formatos que Pillow no abre (HEIC...): ffmpeg
         png = tmp / "entrada.png"
-        r = subprocess.run([rv._ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", "-i", str(ruta),
+        r = subprocess.run([rv._ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", *SOLO_LOCAL, "-i", str(ruta),
                             "-frames:v", "1", str(png)], capture_output=True, creationflags=_banderas())
         if r.returncode != 0 or not png.is_file():
             return None, None
@@ -64,7 +65,7 @@ def _filtrar(im, filtros: str, tmp: Path):
         return im
     entrada, salida = tmp / "f_entrada.png", tmp / "f_salida.png"
     im.save(entrada)
-    r = subprocess.run([rv._ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", "-y", "-i", str(entrada),
+    r = subprocess.run([rv._ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", "-y", *SOLO_LOCAL, "-i", str(entrada),
                         "-vf", filtros + ",format=rgb24", "-frames:v", "1", str(salida)],
                        capture_output=True, creationflags=_banderas())
     if r.returncode != 0 or not salida.is_file():

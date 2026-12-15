@@ -25,6 +25,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Optional
 
+from .seguridad import SOLO_LOCAL
 from . import agudos
 from . import reparar_video as rv
 from . import seguridad
@@ -100,7 +101,7 @@ def _examinar(ruta: Path, cancel: Optional[Cancelador]) -> Optional[_Video]:
     sar = (1, 1)
     campos = ""
     try:
-        r = subprocess.run([rv._ffmpeg(), "-hide_banner", "-nostdin", "-i", str(ruta)], stdin=subprocess.DEVNULL,
+        r = subprocess.run([rv._ffmpeg(), "-hide_banner", "-nostdin", *SOLO_LOCAL, "-i", str(ruta)], stdin=subprocess.DEVNULL,
                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=_banderas(), timeout=120)
         linea = re.search(r"Video: .*", r.stderr.decode("utf-8", "replace"))
         linea = linea.group(0) if linea else ""
@@ -120,7 +121,7 @@ def _examinar(ruta: Path, cancel: Optional[Cancelador]) -> Optional[_Video]:
 def _entrelazado(ruta: Path, cancel: Optional[Cancelador]) -> bool:
     """Mira los primeros cuadros con el detector de ffmpeg (idet): las videocamaras viejas
     graban por campos (entrelazado) y eso hay que deshacerlo antes de agrandar."""
-    c = rv._ejecutar(["-v", "info", "-i", str(ruta), "-map", "0:v:0", "-frames:v", "300", "-vf", "idet",
+    c = rv._ejecutar(["-v", "info", *SOLO_LOCAL, "-i", str(ruta), "-map", "0:v:0", "-frames:v", "300", "-vf", "idet",
                       "-an", "-f", "null", "-"], cancel=cancel)
     texto = "\n".join(c.errores)
     # ffmpeg puede imprimir el resumen mas de una vez (el primero a veces en ceros): vale el mayor
@@ -303,7 +304,7 @@ def mejorar_video(ruta: Path, carpeta_salida: Path, opciones: Optional[OpcionesM
         if fa and op.limpiar_sonido and op.agudos and agudos.hace_falta(v.frecuencia):
             progreso(0.01, "Devolviendo agudos al sonido")
             wav = tmp / "sonido.wav"
-            if agudos.preparar([*args_tramo(op), "-i", str(ruta)], fa, v.frecuencia, min(2, v.canales or 2),
+            if agudos.preparar([*args_tramo(op), *SOLO_LOCAL, "-i", str(ruta)], fa, v.frecuencia, min(2, v.canales or 2),
                                wav, cancel):
                 sonido = wav
         if op.metodo in ("ia", "ia_video"):
@@ -313,9 +314,9 @@ def mejorar_video(ruta: Path, carpeta_salida: Path, opciones: Optional[OpcionesM
                                sonido=sonido)
         else:
             def pasada(con_gpu: bool):
-                args = ["-v", "error", *(decodificar_en_gpu(v) if con_gpu else []), *args_tramo(op), "-i", str(ruta)]
+                args = ["-v", "error", *(decodificar_en_gpu(v) if con_gpu else []), *args_tramo(op), *SOLO_LOCAL, "-i", str(ruta)]
                 if sonido:
-                    args += ["-i", str(sonido), "-map", "0:v:0", "-map", "1:a:0"]
+                    args += [*SOLO_LOCAL, "-i", str(sonido), "-map", "0:v:0", "-map", "1:a:0"]
                 elif fa:
                     args += ["-map", "0:v:0", "-map", "0:a:0", "-af", fa]
                 else:

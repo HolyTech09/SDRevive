@@ -19,17 +19,19 @@ import re
 import subprocess
 import threading
 import time
+import unicodedata
 from bisect import bisect_right
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
+from .seguridad import SOLO_LOCAL
 from . import firmas
 from .firmas import EXTENSIONES, Medida, detectar_tipo, medir
 from .sistema_archivos import EntradaDir, VistaCadena, Volumen, abrir_volumenes
-from .tipos import (FALLO, OK, PARCIAL, Cancelado, Cancelador, ProgresoCb, ResultadoArchivo,
-                    ruta_unica, sin_progreso)
+from .tipos import (CANDADO_PILLOW, FALLO, OK, PARCIAL, Cancelado, Cancelador, ProgresoCb,
+                    ResultadoArchivo, ruta_unica, sin_progreso)
 
 try:
     from PIL import Image, ImageFile
@@ -65,7 +67,6 @@ _RANGO = {FALLO: 0, PARCIAL: 1, OK: 2}
 _PRIMEROS = frozenset((0x89, 0x47, 0x42, 0x49, 0x4D, 0x52, 0x1A))
 _ATOMOS_INICIO = (b"ftyp", b"moov", b"mdat", b"wide")
 _NO_VENTANA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-_CANDADO_PILLOW = threading.Lock()
 
 
 @dataclass
@@ -651,7 +652,8 @@ def _prefijos_sospechosos(entradas) -> set[str]:
 
 
 _RE_CORTO = re.compile(r"[A-Z0-9_~\-!#$%&'()@^`{}]{1,8}\.[A-Z0-9]{1,4}")
-_RESERVADOS = {"CON", "PRN", "AUX", "NUL"} | {f"COM{i}" for i in range(1, 10)} | {f"LPT{i}" for i in range(1, 10)}
+_RESERVADOS = ({"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+               | {f"{d}{i}" for d in ("COM", "LPT") for i in (*"0123456789", "¹", "²", "³")})
 
 
 def _nombre_valido(e: EntradaDir, tipo: str, sospechosos=frozenset()) -> bool:
@@ -660,13 +662,14 @@ def _nombre_valido(e: EntradaDir, tipo: str, sospechosos=frozenset()) -> bool:
         return False
     if not nombre or len(nombre) > 200 or nombre != nombre.strip().rstrip("."):
         return False
-    if "�" in nombre or any(ord(ch) < 32 or ch in '<>:"/\\|?*' for ch in nombre):
-        return False
+    if "�" in nombre or any(ord(ch) < 32 or ch in '<>:"/\\|?*' or unicodedata.category(ch) == "Cf"
+                            for ch in nombre):
+        return False       # Cf: caracteres invisibles que dan la vuelta al texto («foto‮GPJ.exe»)
     base, punto, ext = nombre.rpartition(".")
     if not punto or not base or ext.upper() not in EXTENSIONES.get(tipo, (tipo,)):
         return False
-    if base.upper() in _RESERVADOS:
-        return False
+    if base.split(".")[0].rstrip(" ").upper() in _RESERVADOS:
+        return False       # Windows lo toma por un dispositivo («CON.x.jpg», «NUL .jpg»)
     if e.nombre_corto and nombre == e.nombre_corto and not _RE_CORTO.fullmatch(nombre):
         return False       # nombre corto con letras imposibles: bits volteados
     return True
@@ -921,7 +924,7 @@ def _ver_octavo(datos: bytes):
         return None
     import io
     import numpy as np
-    with _CANDADO_PILLOW:
+    with CANDADO_PILLOW:
         previo = ImageFile.LOAD_TRUNCATED_IMAGES
         ImageFile.LOAD_TRUNCATED_IMAGES = True
         try:
@@ -1391,15 +1394,17 @@ def _fecha_exif(im) -> Optional[datetime]:
 
 def _decodificar(origen, tolerante: bool):
     """Decodifica la imagen entera. Devuelve ((ancho, alto), fecha). Lanza si no puede."""
-    with _CANDADO_PILLOW:
+    with CANDADO_PILLOW:
         previo = ImageFile.LOAD_TRUNCATED_IMAGES
         ImageFile.LOAD_TRUNCATED_IMAGES = tolerante
         try:
             with Image.open(origen) as im:
-                fecha = _fecha_exif(im)
+                # primero la imagen entera: en PNG, leer la fecha (getexif) ya la carga por dentro y
+                # se traga el error; la carga de despues no comprobaba nada (un OK falso)
                 tam = im.size
-                cuadros = min(getattr(im, "n_frames", 1) or 1, 5000)
                 im.load()
+                fecha = _fecha_exif(im)
+                cuadros = min(getattr(im, "n_frames", 1) or 1, 5000)
                 for i in range(1, cuadros):
                     im.seek(i)
                     im.load()
@@ -1506,10 +1511,14 @@ def _validar_raw(ruta: Path, fiable: bool):
         pass
     try:
         with Image.open(ruta) as im:
-            fecha = _fecha_exif(im)
             if not vista_ok and fiable:
-                im.load()
+                im.load()      # antes que la fecha: getexif puede cargarla por dentro y callar el error
                 vista_ok, medidas = True, f"{im.size[0]}x{im.size[1]}"
+    except Exception:     # noqa: BLE001
+        pass
+    try:
+        with Image.open(ruta) as im:
+            fecha = fecha or _fecha_exif(im)
     except Exception:     # noqa: BLE001
         pass
     if not fiable:
@@ -1529,8 +1538,8 @@ def _ffmpeg() -> Optional[str]:
     if not _ffmpeg_buscado:
         _ffmpeg_buscado = True
         try:
-            import imageio_ffmpeg
-            _ffmpeg_ruta = imageio_ffmpeg.get_ffmpeg_exe()
+            from .seguridad import ruta_ffmpeg
+            _ffmpeg_ruta = ruta_ffmpeg()
         except Exception:     # noqa: BLE001
             _ffmpeg_ruta = None
     return _ffmpeg_ruta
@@ -1540,7 +1549,7 @@ def _probar_ffmpeg(exe: str, ruta: Path, antes: list[str], despues: list[str],
                    cancel: Cancelador, tope: float = 300.0) -> tuple[bool, str, float]:
     """Decodifica con ffmpeg. Devuelve (se decodifico algo sin fallo, errores, segundos decodificados)."""
     orden = [exe, "-hide_banner", "-nostdin", "-v", "error", "-nostats", "-progress", "pipe:1",
-             *antes, "-i", str(ruta), *despues, "-f", "null", "-"]
+             *antes, *SOLO_LOCAL, "-i", str(ruta), *despues, "-f", "null", "-"]
     try:
         proc = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, creationflags=_NO_VENTANA)
@@ -1568,7 +1577,7 @@ def _probar_ffmpeg(exe: str, ruta: Path, antes: list[str], despues: list[str],
 def _duracion_declarada(exe: str, ruta: Path) -> Optional[float]:
     """Segundos que el propio archivo dice durar (None si no lo dice)."""
     try:
-        r = subprocess.run([exe, "-hide_banner", "-nostdin", "-i", str(ruta)], stdin=subprocess.DEVNULL,
+        r = subprocess.run([exe, "-hide_banner", "-nostdin", *SOLO_LOCAL, "-i", str(ruta)], stdin=subprocess.DEVNULL,
                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120,
                            creationflags=_NO_VENTANA)
     except (OSError, subprocess.SubprocessError):

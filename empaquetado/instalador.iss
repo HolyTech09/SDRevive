@@ -19,9 +19,10 @@ UsePreviousAppDir=no
 UsePreviousGroup=no
 DefaultGroupName={#Nombre}
 DisableProgramGroupPage=yes
-; Se instala solo para el usuario actual (sin pedir permisos); si se elige «para todos», los pide.
-PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+; Siempre en «Archivos de programa», con permisos de administrador. El programa corre como
+; administrador (lee la tarjeta en crudo): instalado en una carpeta del usuario, cualquier programa
+; sin permisos podría cambiar sus archivos y ejecutarse como administrador la siguiente vez.
+PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
@@ -52,6 +53,15 @@ Type: files; Name: "{autodesktop}\Recuperador.lnk"
 Type: filesandordirs; Name: "{autopf}\QuickRevive"
 Type: filesandordirs; Name: "{autoprograms}\QuickRevive"
 Type: files; Name: "{autodesktop}\QuickRevive.lnk"
+; y la copia «solo para este usuario» de versiones anteriores (en una carpeta que el usuario
+; puede cambiar: ver PrivilegesRequired). Los ajustes, en %APPDATA%, se conservan.
+Type: filesandordirs; Name: "{localappdata}\Programs\{#Nombre}"
+Type: filesandordirs; Name: "{userprograms}\{#Nombre}"
+Type: files; Name: "{userdesktop}\{#Nombre}.lnk"
+
+[Registry]
+; su entrada de «Desinstalar» por usuario, que ya no apunta a nada
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\{{6F0C2A71-3B7E-4C55-9E0B-52D1A8C4F1E3}_is1"; ValueType: none; Flags: deletekey dontcreatekey
 
 [Icons]
 Name: "{group}\{#Nombre}"; Filename: "{app}\{#Nombre}.exe"

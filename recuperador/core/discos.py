@@ -125,9 +125,11 @@ ConvertTo-Json -InputObject $r -Depth 4 -Compress
 
 
 def _powershell(guion: str) -> list[dict]:
+    from .seguridad import entorno_powershell, programa_de_windows
     r = subprocess.run(
-        ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", guion],
-        capture_output=True, timeout=60, creationflags=_NO_VENTANA,
+        [programa_de_windows("powershell"), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+         "-Command", guion],
+        capture_output=True, timeout=60, creationflags=_NO_VENTANA, env=entorno_powershell(),
     )
     if r.returncode != 0:
         raise OSError(r.stderr.decode("utf-8", "replace").strip() or "PowerShell fallo")

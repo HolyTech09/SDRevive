@@ -255,12 +255,18 @@ def test_ventana_real_carga_la_interfaz():
             time.sleep(2)
             visto["secciones"] = v.evaluate_js("document.querySelectorAll('.riel > button').length")
             visto["api"] = v.evaluate_js("!!(window.pywebview && window.pywebview.api)")
+            # con la politica de contenido puesta: los estilos cargan, el puente responde y lo
+            # que la politica bloquea queda anotado (debe ser nada)
+            visto["estilos"] = v.evaluate_js("getComputedStyle(document.querySelector('.riel')).display")
+            visto["bloqueos"] = v.evaluate_js("(window.__bloqueos || []).join(' | ')")
+            visto["origen"] = v.evaluate_js("location.protocol")
             v.destroy()
         threading.Thread(target=correr, daemon=True).start()
 
     app.crear(prueba)
     webview.start(gui="edgechromium", private_mode=True)
-    assert visto == {"secciones": 7, "api": True}     # Inicio y las seis secciones
+    assert (visto["secciones"], visto["api"]) == (7, True)     # Inicio y las seis secciones
+    assert visto["estilos"] == "flex" and visto["bloqueos"] == "", visto
 
 
 def test_app_py_abre_la_interfaz_web(monkeypatch):
@@ -452,3 +458,78 @@ def test_propone_la_copia_que_dejo_rescatar(tmp_path):
     os.utime(vieja, (1_000_000, 1_000_000))
     (tmp_path / "otra.img").write_bytes(b"z")
     assert api.copia_sugerida(str(tmp_path)) == str(nueva)
+
+
+# ------------------------------------------------------------------ seguridad del puente
+
+def test_abrir_solo_fotos_videos_sonidos_y_carpetas(tmp_path, monkeypatch):
+    """La interfaz solo puede pedir que se abran resultados: nunca un programa, un acceso
+    directo ni una ruta de red (la app corre como administrador)."""
+    abiertos = []
+    monkeypatch.setattr(puente.os, "startfile", lambda r: abiertos.append(str(r)), raising=False)
+    foto, video, sonido = tmp_path / "a.jpg", tmp_path / "b.MP4", tmp_path / "c.wav"
+    for p in (foto, video, sonido):
+        p.write_bytes(b"x")
+    malos = [tmp_path / "x.exe", tmp_path / "x.lnk", tmp_path / "x.bat", tmp_path / "x.url", tmp_path / "x.ps1"]
+    for p in malos:
+        p.write_bytes(b"x")
+    api = puente.Api()
+    assert all(api.abrir(str(p)) for p in (foto, video, sonido, tmp_path))
+    assert not any(api.abrir(str(p)) for p in malos)
+    assert not api.abrir(r"\\servidor\compartida\foto.jpg") and not api.abrir("//servidor/c/foto.jpg")
+    assert not api.abrir(str(tmp_path / "no_existe.jpg")) and not api.abrir("")
+    assert abiertos == [str(foto), str(video), str(sonido), str(tmp_path)]
+
+
+def test_mostrar_en_carpeta_usa_el_explorer_de_windows(tmp_path, monkeypatch):
+    lanzados = []
+    monkeypatch.setattr(puente.subprocess, "Popen", lambda args, **k: lanzados.append(args))
+    (tmp_path / "a.jpg").write_bytes(b"x")
+    assert puente.Api().mostrar_en_carpeta(str(tmp_path / "a.jpg"))
+    assert Path(lanzados[0][0]).is_absolute() and lanzados[0][0].lower().endswith("explorer.exe")
+    assert not puente.Api().mostrar_en_carpeta(r"\\servidor\c\a.jpg")
+
+
+def test_el_ejecutable_no_carga_la_interfaz_de_desarrollo(tmp_path, monkeypatch):
+    """RECUPERADOR_DEV (una variable del usuario) no puede hacer que la app empaquetada, que
+    corre como administrador, cargue lo que sirva cualquier programa en localhost:5173."""
+    import webview
+    from recuperador.web import app
+    monkeypatch.setattr(puente, "AJUSTES", tmp_path / "ajustes.json")
+    monkeypatch.setattr(app, "ESTATICO", RAIZ / "recuperador" / "web" / "estatico")
+    monkeypatch.setenv("RECUPERADOR_DEV", "1")
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    urls = []
+
+    class _Ventana:
+        class events:
+            class loaded:
+                def __iadd__(self, f): return self
+            class closing:
+                def __iadd__(self, f): return self
+            loaded, closing = loaded(), closing()
+
+    monkeypatch.setattr(webview, "create_window", lambda titulo, url, **k: urls.append(url) or _Ventana())
+    app.crear()
+    assert urls[0].endswith("index.html") and not app.modo_desarrollo()
+
+
+def test_la_interfaz_compilada_tiene_politica_de_contenido():
+    """Aunque se colara codigo en la interfaz, no podria conectarse a nada ni cargar scripts
+    de fuera: la politica de contenido (CSP) lo impide desde el propio navegador."""
+    html = (RAIZ / "recuperador" / "web" / "estatico" / "index.html").read_text(encoding="utf-8")
+    assert 'http-equiv="Content-Security-Policy"' in html
+    for regla in ("default-src 'self'", "connect-src 'none'", "object-src 'none'", "base-uri 'none'",
+                  "form-action 'none'", "frame-src 'none'"):
+        assert regla in html, regla
+    assert "unsafe-eval" not in html and "script-src 'self'" in html
+
+
+def test_la_tarjeta_pasa_el_si_de_las_zonas_sin_leer(monkeypatch):
+    vistos = {}
+    monkeypatch.setattr(puente.trabajos, "trabajo_tarjeta",
+                        lambda c, accion, disco, copia, completa, aceptar_huecos=False: vistos.update(huecos=aceptar_huecos))
+    f, _ = puente.Api()._preparar("tarjeta", {"accion": "formatear", "origen": {"numero": 3, "tam": 10},
+                                              "copia": "x.img", "aceptar_huecos": True})
+    f(None)
+    assert vistos["huecos"] is True

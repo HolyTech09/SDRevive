@@ -660,3 +660,8 @@ table.archivos { width: 100%; border-collapse: collapse; }
 :root[data-movimiento="reducido"] .aurora i { animation: none !important; }
 :root[data-movimiento="reducido"] .giro { animation: giro 1.2s linear infinite !important; }
 :root[data-movimiento="reducido"] .sd.leyendo .lectura { animation: leer 4s linear infinite !important; animation-duration: 4s !important; }
+
+/* aviso dentro de una confirmación: lo que se pierde si se sigue */
+.aviso-fuerte { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px;
+  color: var(--mal); background: color-mix(in oklab, var(--mal) 10%, transparent); line-height: 1.45; }
+.aviso-fuerte svg { flex: none; margin-top: 2px; }

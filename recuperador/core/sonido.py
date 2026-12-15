@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from .seguridad import SOLO_LOCAL
 from . import reparar_video as rv
 from . import seguridad
 from .tipos import FALLO, OK, PARCIAL, Cancelador, ProgresoCb, ResultadoArchivo, ruta_unica, sin_progreso
@@ -73,7 +74,7 @@ def filtros(op: OpcionesSonido) -> Optional[str]:
 def _medir_sonido(ruta: Path, cancel: Optional[Cancelador], progreso: ProgresoCb = sin_progreso,
                   duracion: Optional[float] = None, mensaje: str = "") -> tuple[float, list[str], int]:
     """Decodifica la primera pista de sonido entera: (segundos que dura, quejas de ffmpeg, codigo)."""
-    c = rv._ejecutar(["-v", "error", "-i", str(ruta), "-map", "0:a:0", "-f", "null", "-"],
+    c = rv._ejecutar(["-v", "error", *SOLO_LOCAL, "-i", str(ruta), "-map", "0:a:0", "-f", "null", "-"],
                      duracion=duracion, progreso=progreso, mensaje=mensaje, cancel=cancel)
     return c.tiempo, list(c.errores), c.codigo
 
@@ -124,14 +125,14 @@ def procesar(ruta: Path, carpeta_salida: Path, opciones: Optional[OpcionesSonido
             else:
                 ext, codec = _CODIFICAR[formato]
             salida = tmp / f"sonido{ext}"
-            args = ["-v", "error", "-i", str(ruta), "-map", "0:a:0", "-vn", "-sn", "-dn",
+            args = ["-v", "error", *SOLO_LOCAL, "-i", str(ruta), "-map", "0:a:0", "-vn", "-sn", "-dn",
                     *(["-af", af] if af else []), *codec, "-map_metadata", "0", str(salida)]
             tipo = ext.lstrip(".").upper()
             nombre = f"{ruta.stem}_sonido{ext}"
         else:
             ext = _CONTENEDOR_VIDEO.get(ruta.suffix.lower(), ".mov")
             salida = tmp / f"video{ext}"
-            args = ["-v", "error", "-i", str(ruta), "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy",
+            args = ["-v", "error", *SOLO_LOCAL, "-i", str(ruta), "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy",
                     *(["-af", af] if af else []), "-c:a", "pcm_s16le", "-sn", "-dn", "-map_metadata", "0",
                     str(salida)]
             tipo = ext.lstrip(".").upper()

@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
+from .seguridad import SOLO_LOCAL
 from . import mejorar as mj
 from . import reparar_video as rv
 from .tipos import Cancelador
@@ -26,7 +27,7 @@ def _crudos(ruta: Path, filtros: str, segundo: float, n: int, ancho: int, alto: 
     """n cuadros RGB (alto, ancho, 3) desde `segundo`, pasados por `filtros`."""
     import numpy as np
     r = subprocess.run([rv._ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", "-ss", f"{max(0.0, segundo):.3f}",
-                        "-i", str(ruta), "-map", "0:v:0", "-vf", filtros, "-frames:v", str(n),
+                        *SOLO_LOCAL, "-i", str(ruta), "-map", "0:v:0", "-vf", filtros, "-frames:v", str(n),
                         "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"],
                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                        creationflags=mj._banderas(), timeout=300)
@@ -80,7 +81,7 @@ def informacion(ruta: Path) -> Optional[dict]:
 def fotograma(ruta: Path, segundo: float = 0.0, ancho: int = 320) -> Optional[str]:
     """Un cuadro chico del video como data URI (para tiras de miniaturas)."""
     r = subprocess.run([rv._ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", "-ss", f"{max(0.0, segundo):.3f}",
-                        "-i", str(ruta), "-map", "0:v:0", "-frames:v", "1", "-vf", f"scale={ancho}:-2",
+                        *SOLO_LOCAL, "-i", str(ruta), "-map", "0:v:0", "-frames:v", "1", "-vf", f"scale={ancho}:-2",
                         "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "pipe:1"],
                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                        creationflags=mj._banderas(), timeout=60)

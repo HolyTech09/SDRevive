@@ -1,6 +1,7 @@
 """Tipos compartidos por todos los motores y la interfaz. NO cambiar firmas."""
 from __future__ import annotations
 
+import os
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -70,12 +71,19 @@ def sin_progreso(_f: float, _m: str) -> None:
     pass
 
 
+# LOAD_TRUNCATED_IMAGES de Pillow es una opcion GLOBAL: quien la cambie (para aceptar fotos
+# cortadas) lo hace siempre con este candado, y quien decide si una foto esta entera lo tiene
+# mientras decodifica. Con candados distintos, «Revisar» en un hilo hacia pasar por entera una
+# foto cortada que se estaba comprobando en otro (un OK falso). RLock: se puede anidar.
+CANDADO_PILLOW = threading.RLock()
+
+
 def ruta_unica(carpeta: Path, nombre: str) -> Path:
     """Ruta dentro de `carpeta` que no existe aun (nunca se sobrescribe nada)."""
     carpeta.mkdir(parents=True, exist_ok=True)
     destino = carpeta / nombre
     base, ext, n = destino.stem, destino.suffix, 1
-    while destino.exists():
+    while os.path.lexists(destino):      # tambien un enlace colgante: nunca se escribe a traves de el
         destino = carpeta / f"{base}_{n}{ext}"
         n += 1
     return destino

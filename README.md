@@ -209,8 +209,8 @@ Solo aparecen tarjetas, memorias USB y discos externos; nunca el disco de Window
    deja el programa en `build/dist/SDRevive/` (`SDRevive.exe` y lo que necesita).
 3. Con Inno Setup 6 (instalado en `%LOCALAPPDATA%\Programs\Inno Setup 6`):
    `& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" empaquetado\instalador.iss`
-   deja `build\SDRevive-1.0.0-instalador.exe` (~92 MB; instala solo para tu usuario, sin pedir
-   permisos, con acceso en el menú Inicio y, si quieres, en el escritorio; se desinstala desde Windows).
+   deja `build\SDRevive-1.0.0-instalador.exe` (~92 MB; pide permisos e instala en «Archivos de
+   programa», con acceso en el menú Inicio y, si quieres, en el escritorio; se desinstala desde Windows).
 
 Para comprobar un ejecutable sin abrir la ventana: `SDRevive.exe --autoprueba informe.json [video]`
 escribe si encontró ffmpeg, los modelos, la tarjeta gráfica y la interfaz (y, con un video, hace una

@@ -58,11 +58,17 @@ def al_cerrar(api: Api) -> bool:
     return True
 
 
+def modo_desarrollo() -> bool:
+    """Interfaz desde el servidor de Vite y herramientas de desarrollo. Nunca en el ejecutable:
+    la variable la puede poner cualquier programa del usuario, y la app corre como administrador."""
+    return os.environ.get("RECUPERADOR_DEV") == "1" and not getattr(sys, "frozen", False)
+
+
 def crear(prueba=None):
     """Crea la ventana. `prueba(ventana)` corre al cargar (lo usan las pruebas automáticas)."""
     import webview
     api = Api()
-    dev = os.environ.get("RECUPERADOR_DEV") == "1"
+    dev = modo_desarrollo()
     url = "http://localhost:5173" if dev else str(ESTATICO / "index.html")
     if not dev and not (ESTATICO / "index.html").is_file():
         raise FileNotFoundError(f"Falta la interfaz compilada en {ESTATICO}. Compílala con: npm --prefix interfaz run build")
@@ -89,7 +95,7 @@ def crear(prueba=None):
 def main() -> int:
     import webview
     crear()
-    webview.start(gui="edgechromium", debug=os.environ.get("RECUPERADOR_DEV") == "1",
+    webview.start(gui="edgechromium", debug=modo_desarrollo(),
                   private_mode=True)
     return 0
 

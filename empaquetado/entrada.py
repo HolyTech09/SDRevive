@@ -25,7 +25,11 @@ def _autoprueba(destino: str) -> int:
         from recuperador.core import mejorar_ia, mejorar_vsr, vista_previa
         from recuperador.web import app
         from recuperador.web.puente import Api
-        informe["ffmpeg"] = imageio_ffmpeg.get_ffmpeg_exe()
+        from recuperador.core.seguridad import ruta_ffmpeg
+        informe["ffmpeg"] = ruta_ffmpeg()          # el que viene dentro, nunca uno de fuera
+        if not informe["ffmpeg"]:
+            raise RuntimeError("el ejecutable no trae ffmpeg")
+        _ = imageio_ffmpeg
         informe["ia"] = mejorar_ia.motivo_no_disponible() or "lista"
         informe["ia_video"] = mejorar_vsr.motivo_no_disponible() or "lista"
         informe["proveedores"] = onnxruntime.get_available_providers()

@@ -32,6 +32,7 @@ import json
 import math
 import os
 import queue
+import secrets
 import struct
 import subprocess
 import tempfile
@@ -42,6 +43,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
+from .seguridad import programa_de_windows
 from .tipos import Cancelado, Cancelador, Disco, ProgresoCb, sin_progreso
 
 SECTOR = 512
@@ -68,6 +70,11 @@ class SinCopia(RuntimeError):
     """Se pidio escribir en la tarjeta sin una copia completa y comprobada de ella."""
 
 
+class CopiaConHuecos(SinCopia):
+    """La copia esta terminada pero tiene zonas que no se pudieron leer: escribir en la tarjeta
+    quita la ultima oportunidad de leerlas con otro lector. Hace falta un si aparte."""
+
+
 # --------------------------------------------------------------------------
 # Seguridad: a que disco se le puede escribir
 # --------------------------------------------------------------------------
@@ -87,18 +94,86 @@ def _ruta_sello(copia: Path) -> Path:
     return Path(str(copia) + ".sdrevive.json")
 
 
+_TOPE_METADATOS = 256 * MIB      # lo mas que se compara entero (las FAT de 32 GB son unos 8 MB)
+
+
+def _vista(leer: Callable[[int, int], bytes], tam: int):
+    """La tarjeta (o su copia) como si fueran bytes en memoria, para el lector de volumenes."""
+    class _Vista:
+        def __len__(self):
+            return tam
+
+        def __getitem__(self, s):
+            a, b = max(0, s.start or 0), min(tam, s.stop if s.stop is not None else tam)
+            if b <= a:
+                return b""
+            # un disco crudo solo deja leer sectores enteros
+            a0, b0 = a // SECTOR * SECTOR, min(tam, -(-b // SECTOR) * SECTOR)
+            return leer(a0, b0 - a0)[a - a0:b - a0]
+    return _Vista()
+
+
+def regiones_indice(leer: Callable[[int, int], bytes], tam: int) -> list[tuple[int, int]]:
+    """Donde vive el indice de la tarjeta: el primer y el ultimo MiB (tablas y arranques) y, de
+    cada volumen FAT/exFAT, el arranque, las FAT y la carpeta raiz (en exFAT, ademas, el mapa de
+    clusteres ocupados). Una foto nueva, borrada o movida cambia algo de aqui, aunque sus datos
+    caigan lejos de cualquier muestra. (pos, largo), alineado a sectores."""
+    regiones = [(0, min(MIB, tam)), (max(0, tam - MIB), min(MIB, tam))]
+    try:
+        from . import sistema_archivos as sa
+        vista = _vista(leer, tam)
+        for parte in sa.localizar_particiones(vista)[:4]:
+            p = sa._parametros(vista, parte.inicio, tam)
+            if p is None:
+                continue
+            regiones.append((p["base"], p["inicio_datos"] - p["base"]))
+            if p["cluster_raiz"] >= 2:
+                raiz = p["inicio_datos"] + (p["cluster_raiz"] - 2) * p["tam_cluster"]
+                regiones.append((raiz, p["tam_cluster"]))
+                if p["tipo"] == "EXFAT" and raiz < tam:
+                    bloque = leer(raiz, min(p["tam_cluster"], tam - raiz) // SECTOR * SECTOR)
+                    for k in range(0, len(bloque) - 31, 32):
+                        if bloque[k] == 0x81:          # mapa de bits de asignacion
+                            c, largo = struct.unpack_from("<IQ", bloque, k + 20)
+                            if c >= 2:
+                                regiones.append((p["inicio_datos"] + (c - 2) * p["tam_cluster"], largo))
+    except (OSError, ValueError, struct.error):
+        pass
+    limpias: list[tuple[int, int]] = []
+    total = 0
+    for a, n in regiones:
+        a = max(0, a) // SECTOR * SECTOR
+        fin = min(tam, -(-(a + max(0, n)) // SECTOR) * SECTOR)
+        if fin > a and total + (fin - a) <= _TOPE_METADATOS and (a, fin - a) not in limpias:
+            limpias.append((a, fin - a))
+            total += fin - a
+    return limpias
+
+
+def _trozos(regiones: list[tuple[int, int]]):
+    for a, n in regiones:
+        for pos in range(a, a + n, MIB):
+            yield pos, min(MIB, a + n - pos)
+
+
 def _huella(leer: Callable[[int, int], bytes], tam: int) -> str:
-    """Huella del principio y del final del disco (donde van la tabla y los arranques)."""
+    """Huella del indice de la tarjeta (`regiones_indice`). Si una lectura falla, la huella
+    sale distinta: ante la duda, el sello no vale."""
     h = hashlib.sha256()
-    for pos in (0, max(0, tam - MIB)):
-        h.update(leer(pos, min(MIB, tam)))
+    for pos, n in _trozos(regiones_indice(leer, tam)):
+        h.update(pos.to_bytes(8, "little"))
+        try:
+            h.update(leer(pos, n))
+        except OSError:
+            h.update(b"\x00ilegible" + secrets.token_bytes(8))
     return h.hexdigest()
 
 
 def sellar(disco: Disco, copia: Path, leer: Callable[[int, int], bytes]) -> None:
     """Anota junto a la copia que la tarjeta ya fue escrita por esta aplicacion, con la huella
-    de como quedo. Sin esto, tras formatear ya no coincidiria con la copia y no se podria
-    seguir reparando (probar y despues formatear, por ejemplo)."""
+    de su indice tal como quedo. Sin esto, tras formatear ya no coincidiria con la copia y no se
+    podria seguir reparando (probar y despues formatear, por ejemplo). Si despues se graba,
+    borra o mueve cualquier archivo, el indice cambia y el sello deja de valer."""
     dato = {"tam": disco.tam, "nombre": disco.nombre, "huella": _huella(leer, disco.tam),
             "cuando": time.strftime("%Y-%m-%d %H:%M:%S")}
     _ruta_sello(copia).write_text(json.dumps(dato, ensure_ascii=False), encoding="utf-8")
@@ -112,10 +187,22 @@ def _sello_vale(disco: Disco, copia: Path, leer: Callable[[int, int], bytes]) ->
         return False
 
 
+def bytes_sin_copiar(copia: Path) -> Optional[int]:
+    """Cuanto de la tarjeta no se pudo leer al copiarla (segun su mapa). None si no hay mapa."""
+    from . import discos
+    try:
+        mapa, _g = discos._Mapa.cargar(discos._ruta_mapa(Path(copia)))
+    except (OSError, ValueError):
+        return None
+    return sum(b - a for a, b in mapa.zonas(discos.MALO))
+
+
 def copia_completa(disco: Disco, copia: Path, leer: Callable[[int, int], bytes],
-                   muestras: int = 32) -> bool:
-    """¿`copia` es una copia TERMINADA de ESTA tarjeta? Mide lo mismo, su mapa dice que la
-    copia acabo y unos sectores repartidos (con contenido) coinciden con la tarjeta."""
+                   muestras: int = 128) -> bool:
+    """¿`copia` es una copia TERMINADA de ESTA tarjeta, tal como esta AHORA? Mide lo mismo, su
+    mapa dice que la copia acabo, el indice entero (`regiones_indice`: tablas, FAT, raiz) es
+    identico y unos sectores repartidos (con contenido) coinciden con la tarjeta. Comparar el
+    indice entero es lo que pilla una copia vieja de la misma tarjeta con fotos nuevas."""
     from . import discos
     copia = Path(copia)
     try:
@@ -139,6 +226,16 @@ def copia_completa(disco: Disco, copia: Path, leer: Callable[[int, int], bytes],
     paso = max(1, len(puntos) // (4 * muestras))
     comparados = con_datos = 0
     with open(copia, "rb") as f:
+        def igual(pos: int, n: int) -> Optional[bool]:
+            try:
+                del_disco = leer(pos, n)
+            except OSError:
+                return None
+            f.seek(pos)
+            return f.read(n) == del_disco
+        for pos, n in _trozos(regiones_indice(leer, disco.tam)):
+            if igual(pos, n) is False:
+                return False
         for pos in puntos[::paso]:
             try:
                 del_disco = leer(pos, SECTOR)
@@ -152,19 +249,33 @@ def copia_completa(disco: Disco, copia: Path, leer: Callable[[int, int], bytes],
     return comparados > 0 and con_datos > 0
 
 
-def exigir_copia(disco: Disco, copia: Optional[Path], leer: Callable[[int, int], bytes]) -> None:
+def _legible(n: int) -> str:
+    for unidad, tam in (("GB", 1000 ** 3), ("MB", 1000 ** 2), ("KB", 1000)):
+        if n >= tam:
+            return f"{n / tam:.1f} {unidad}".replace(".0 ", " ")
+    return f"{n} bytes"
+
+
+def exigir_copia(disco: Disco, copia: Optional[Path], leer: Callable[[int, int], bytes],
+                 aceptar_huecos: bool = False) -> None:
     """Lanza SinCopia salvo que haya copia completa de esta tarjeta o el sello de que ya
-    la escribio esta aplicacion despues de copiarla."""
+    la escribio esta aplicacion despues de copiarla. Si la copia tiene zonas que no se pudieron
+    leer, lanza CopiaConHuecos salvo `aceptar_huecos` (la persona lo confirmo con la cifra)."""
     comprobar_apta(disco)
     if copia is None:
-        raise SinCopia("Antes de reparar hay que copiar la tarjeta entera («Recuperar»): "
+        raise SinCopia("Antes de reparar hay que copiar la tarjeta entera («Rescatar fotos»): "
                        "reparar escribe en ella y puede borrar lo que no se haya rescatado.")
     copia = Path(copia)
-    if _sello_vale(disco, copia, leer) or copia_completa(disco, copia, leer):
+    if _sello_vale(disco, copia, leer):
         return
-    raise SinCopia(f"La copia {copia.name} no es una copia completa de esta tarjeta "
-                   "(no está terminada o no coincide con lo que hay en ella). "
-                   "Cópiala entera primero en «Recuperar».")
+    if not copia_completa(disco, copia, leer):
+        raise SinCopia(f"La copia {copia.name} no es una copia completa de esta tarjeta tal como "
+                       "está ahora (no está terminada, es de otra tarjeta o la tarjeta cambió "
+                       "después, por ejemplo con fotos nuevas). Cópiala otra vez en «Rescatar fotos».")
+    faltan = bytes_sin_copiar(copia) or 0
+    if faltan and not aceptar_huecos:
+        raise CopiaConHuecos(f"A la copia {copia.name} le faltan {_legible(faltan)} que no se pudieron "
+                             "leer. Si escribes en la tarjeta, ya no se podrán intentar con otro lector.")
 
 
 # --------------------------------------------------------------------------
@@ -248,20 +359,18 @@ class DispositivoDisco:
 # --------------------------------------------------------------------------
 
 def _ejecutar(args: list[str], entrada: Optional[str] = None, limite: float = 600) -> tuple[int, str]:
+    args = [programa_de_windows(args[0]), *args[1:]]
     r = subprocess.run(args, input=entrada.encode("utf-8") if entrada else None, capture_output=True,
-                       timeout=limite, creationflags=_NO_VENTANA)
+                       timeout=limite, creationflags=_NO_VENTANA, stdin=None if entrada else subprocess.DEVNULL)
     texto = (r.stdout or b"").decode("cp850", "replace") + (r.stderr or b"").decode("cp850", "replace")
     return r.returncode, texto
 
 
 def _diskpart(lineas: list[str], limite: float = 600) -> str:
-    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as t:
-        t.write("\n".join(lineas) + "\n")
-        guion = t.name
-    try:
-        codigo, texto = _ejecutar(["diskpart", "/s", guion], limite=limite)
-    finally:
-        os.unlink(guion)
+    """Las ordenes van por la entrada estandar, sin guion en %TEMP%: un archivo alli lo podria
+    cambiar otro programa (sin permisos de administrador) antes de que diskpart lo lea."""
+    codigo, texto = _ejecutar([programa_de_windows("diskpart")], entrada="\n".join(lineas) + "\nexit\n",
+                              limite=limite)
     if codigo != 0:
         raise OSError("Windows (diskpart) no pudo terminar: " + texto.strip()[-400:])
     return texto
@@ -305,15 +414,7 @@ def revisar_sistema_archivos(leer: Callable[[int, int], bytes], tam: int) -> dic
     «sucio» y, en FAT32, cuantos sectores difieren entre las dos copias de la FAT."""
     from . import sistema_archivos as sa
 
-    class _Vista:
-        def __len__(self):
-            return tam
-
-        def __getitem__(self, s):
-            a, b = max(0, s.start or 0), min(tam, s.stop if s.stop is not None else tam)
-            return leer(a, b - a) if b > a else b""
-
-    vista = _Vista()
+    vista = _vista(leer, tam)
     partes = sa.localizar_particiones(vista)
     if not partes:
         return {"tipo": None, "problemas": ["No se encontró ninguna partición ni sistema de archivos."]}
@@ -409,15 +510,18 @@ def diagnosticar(disco: Disco, copia: Optional[Path] = None, *, dispositivo=None
 # Prueba de escritura (borra todo)
 # --------------------------------------------------------------------------
 
-def patron(indice: int, n: int = BLOQUE) -> bytes:
-    """Bloque `indice` de la prueba: cabecera con la marca y su propia posicion, y relleno
-    que depende de ella. Si la tarjeta devuelve el bloque de otra posicion, se nota."""
+def patron(indice: int, n: int = BLOQUE, sesion: int = 0) -> bytes:
+    """Bloque `indice` de la prueba: cabecera con la marca, su propia posicion y la marca de
+    esta prueba (`sesion`, al azar), y relleno que depende de ellas. Si la tarjeta devuelve el
+    bloque de otra posicion, se nota; si al final se lee otra tarjeta, tambien."""
+    sesion &= 0xFFFFFFFF
     k = np.arange(n // 8, dtype=np.uint64)
     with np.errstate(over="ignore"):
         x = (k * np.uint64(0x9E3779B97F4A7C15)) ^ (np.uint64(indice + 1) * np.uint64(0xD1B54A32D192ED03))
+        x ^= np.uint64(sesion) * np.uint64(0x94D049BB133111EB)
         x ^= x >> np.uint64(29)
     datos = bytearray(x.tobytes())
-    datos[:16] = _MAGIA + struct.pack("<QI", indice, 0)
+    datos[:16] = _MAGIA + struct.pack("<QI", indice, sesion)
     return bytes(datos)
 
 
@@ -426,6 +530,13 @@ def _de_quien(datos: bytes) -> Optional[int]:
     if datos[:4] != _MAGIA:
         return None
     return struct.unpack_from("<Q", datos, 4)[0]
+
+
+def _es_de_la_sesion(datos: bytes, indice: Optional[int], sesion: int) -> bool:
+    """¿`datos` es un bloque escrito por la prueba `sesion` (en la posicion `indice`, si se da)?"""
+    if len(datos) < 16 or datos[:4] != _MAGIA or struct.unpack_from("<I", datos, 12)[0] != sesion & 0xFFFFFFFF:
+        return False
+    return indice is None or struct.unpack_from("<Q", datos, 4)[0] == indice
 
 
 def _muestra(n: int) -> list[int]:
@@ -441,7 +552,7 @@ def _muestra(n: int) -> list[int]:
 
 
 def probar_escritura(dispositivo, progreso: ProgresoCb = sin_progreso, cancel: Optional[Cancelador] = None,
-                     completa: bool = True) -> dict:
+                     completa: bool = True, sesion: int = 0) -> dict:
     """Escribe el patron en la tarjeta (entera o una muestra) y lo vuelve a leer.
 
     Devuelve: capacidad_real (bytes que guardan bien desde el principio), bloques probados,
@@ -464,7 +575,7 @@ def probar_escritura(dispositivo, progreso: ProgresoCb = sin_progreso, cancel: O
             raise Cancelado()
         t0 = time.perf_counter()
         try:
-            dispositivo.escribir(i * BLOQUE, patron(i))
+            dispositivo.escribir(i * BLOQUE, patron(i, sesion=sesion))
             seguidos = 0
             tiempos.append((BLOQUE, time.perf_counter() - t0))
         except OSError:
@@ -494,7 +605,7 @@ def probar_escritura(dispositivo, progreso: ProgresoCb = sin_progreso, cancel: O
         except OSError:
             malos.add(i)
             continue
-        if datos != patron(i):
+        if datos != patron(i, sesion=sesion):
             malos.add(i)
             otro = _de_quien(datos)
             if otro is not None and otro != i:
@@ -589,10 +700,10 @@ def _leer_disco(disco: Disco) -> Callable[[int, int], bytes]:
 
 
 def quitar_solo_lectura(disco: Disco, copia: Optional[Path], *, leer=None, diskpart=_diskpart,
-                        estado=estado_windows) -> dict:
+                        estado=estado_windows, aceptar_huecos: bool = False) -> dict:
     """Quita el atributo de solo lectura de Windows. Si la tarjeta sigue bloqueada es que se
     bloqueo por dentro (fin de vida) o que tiene la pestaña puesta: eso no lo arregla nadie."""
-    exigir_copia(disco, copia, leer or _leer_disco(disco))
+    exigir_copia(disco, copia, leer or _leer_disco(disco), aceptar_huecos)
     diskpart([f"select disk {disco.numero}", "attributes disk clear readonly"])
     if copia is not None:
         sellar(disco, Path(copia), leer or _leer_disco(disco))
@@ -604,17 +715,18 @@ def quitar_solo_lectura(disco: Disco, copia: Optional[Path], *, leer=None, diskp
                       "Lo que tenía ya está en la copia; cámbiala.")}
 
 
-def corregir(disco: Disco, copia: Optional[Path], *, leer=None, ejecutar=_ejecutar) -> dict:
+def corregir(disco: Disco, copia: Optional[Path], *, leer=None, ejecutar=_ejecutar,
+             aceptar_huecos: bool = False) -> dict:
     """chkdsk /f /x en cada unidad de la tarjeta: arregla FAT32/exFAT sin formatear."""
     leer = leer or _leer_disco(disco)
-    exigir_copia(disco, copia, leer)
+    exigir_copia(disco, copia, leer, aceptar_huecos)
     if not disco.letras:
         raise TarjetaNoApta("La tarjeta no tiene letra de unidad: Windows no reconoce su sistema de "
                             "archivos. Usa «Formatear» (lo que tenía ya está en la copia).")
     salida = []
     peor = 0
     for letra in disco.letras:
-        codigo, texto = ejecutar(["chkdsk", letra.rstrip("\\"), "/f", "/x"])
+        codigo, texto = ejecutar([programa_de_windows("chkdsk"), letra.rstrip("\\"), "/f", "/x"])
         salida.append(texto)
         peor = max(peor, codigo)
     if copia is not None:
@@ -626,12 +738,13 @@ def corregir(disco: Disco, copia: Optional[Path], *, leer=None, ejecutar=_ejecut
 
 
 def formatear(disco: Disco, copia: Optional[Path], *, tam_particion: Optional[int] = None,
-              etiqueta: str = "SDREVIVE", leer=None, diskpart=_diskpart, _comprobada: bool = False) -> dict:
+              etiqueta: str = "SDREVIVE", leer=None, diskpart=_diskpart, _comprobada: bool = False,
+              aceptar_huecos: bool = False) -> dict:
     """Tabla nueva + una particion alineada + FAT32/exFAT. Con `tam_particion` (tarjeta falsa)
     se deja solo la parte que guarda bien."""
     leer = leer or _leer_disco(disco)
     if not _comprobada:
-        exigir_copia(disco, copia, leer)
+        exigir_copia(disco, copia, leer, aceptar_huecos)
     ordenes = guion_formato(disco.numero, disco.tam, etiqueta, tam_particion)
     diskpart(ordenes, limite=1800)
     if copia is not None:
@@ -643,27 +756,54 @@ def formatear(disco: Disco, copia: Optional[Path], *, tam_particion: Optional[in
                      + (f", dejando solo los {tam_particion / 1000 ** 3:.1f} GB que guardan bien." if tam_particion else ".")}
 
 
+def _sigue_siendo_la_probada(leer: Callable[[int, int], bytes], r: dict, sesion: int) -> bool:
+    """¿La tarjeta que hay ahora en el lector es la que se acaba de probar? Unos bloques que se
+    escribieron bien tienen que llevar la marca de ESTA prueba."""
+    n = max(0, r.get("capacidad_real", 0) // BLOQUE)
+    if n == 0:
+        return False
+    for i in sorted({0, n // 3, n // 2, n - 1}):
+        try:
+            # una falsa que da la vuelta guarda alli otro bloque, pero tambien de esta prueba
+            if not _es_de_la_sesion(leer(i * BLOQUE, SECTOR), None, sesion):
+                return False
+        except OSError:
+            return False
+    return True
+
+
 def probar_y_dejar_lista(disco: Disco, copia: Optional[Path], progreso: ProgresoCb = sin_progreso,
                          cancel: Optional[Cancelador] = None, *, completa: bool = True, leer=None,
-                         diskpart=_diskpart, abrir=None) -> dict:
+                         diskpart=_diskpart, abrir=None, aceptar_huecos: bool = False) -> dict:
     """Prueba de escritura entera y, al final, formato (del tamaño real si es falsa).
 
     Pasos: comprobar la copia → diskpart clean (sin volumenes Windows deja escribir en todo)
-    → prueba → formato → sello. Si se cancela, la tarjeta queda sin formato: se avisa."""
+    → prueba → comprobar que sigue siendo la misma tarjeta → formato → sello. Si se cancela,
+    la tarjeta queda sin formato: se avisa."""
     leer = leer or _leer_disco(disco)
-    exigir_copia(disco, copia, leer)
+    exigir_copia(disco, copia, leer, aceptar_huecos)
+    sesion = secrets.randbits(32) | 1
     progreso(0.0, "Preparando la tarjeta (se borra todo)…")
     diskpart([f"select disk {disco.numero}", "attributes disk clear readonly", "clean"])
     dispositivo = (abrir or (lambda d: DispositivoDisco(d, escribir=True)))(disco)
+    r: dict = {}
     try:
-        r = probar_escritura(dispositivo, lambda f, m: progreso(0.02 + 0.93 * f, m), cancel, completa)
+        r = probar_escritura(dispositivo, lambda f, m: progreso(0.02 + 0.93 * f, m), cancel, completa,
+                             sesion=sesion)
     finally:
         dispositivo.cerrar()
+        # ya esta borrada: aunque se cancele, despues se puede formatear sin la copia. Pero solo
+        # si lo que hay en el lector es lo que escribio esta prueba (no otra tarjeta puesta a mitad)
         if copia is not None:
-            try:    # ya esta borrada: aunque se cancele, despues se puede formatear sin la copia
-                sellar(disco, Path(copia), leer)
+            primero = {"capacidad_real": BLOQUE}
+            try:
+                if _sigue_siendo_la_probada(leer, primero, sesion):
+                    sellar(disco, Path(copia), leer)
             except OSError:
                 pass
+    if not _sigue_siendo_la_probada(leer, r, sesion):
+        raise TarjetaNoApta("La tarjeta que hay ahora en el lector no es la que se acaba de probar "
+                            "(¿se cambió a mitad?). No se formatea nada.")
     estado, textos = veredicto(r)
     r["estado"], r["textos"] = estado, textos
     if estado == "dañada" and r["capacidad_real"] < 64 * MIB:
