@@ -61,6 +61,8 @@ You need at least the card's size free (twice that is better). The disk where Wi
 never offered. If no card is connected, nothing is chosen for you: internal fixed disks appear at
 the end of the list, labelled as such, and before copying one the program asks you and tells you
 how much space the copy will take.
+If the card has parts that cannot be read, repeat the job with the same folder (better with
+another reader): only what was missing is read again, not the whole card.
 What turns up is shown in a gallery with thumbnails (videos too), which can be filtered by
 photos, videos or incomplete. Double-clicking opens the large view (arrows to move through), with
 «Abrir» (Open), «Mostrar en la carpeta» (Show in folder) and «Mejorar…» (Enhance…), which sends

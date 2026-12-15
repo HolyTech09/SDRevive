@@ -142,6 +142,15 @@ el disco y exige al menos uno no nulo, porque dos tarjetas del mismo modelo mide
 imagen se marca como dispersa (`FSCTL_SET_SPARSE`), así la pasada hacia atrás no obliga a
 rellenar con ceros todo lo anterior.
 
+**Segunda lectura** (`segunda_lectura`, `servicio/trabajos.py:_copia_con_huecos`). Si en la
+carpeta de salida ya hay una copia *terminada* de la misma tarjeta (`copia_terminada`, y
+`misma_tarjeta(..., terminada=True)` con 32 muestras) a la que le faltan zonas, repetir el
+trabajo no vuelve a leer la tarjeta entera: se hace una copia nueva con lo que la anterior ya
+tenía (los ceros quedan como hueco), se marcan como `?` solo sus zonas no leídas y `crear_imagen`
+la continúa con sus fases de siempre. La copia anterior y su mapa solo se leen. Sirve para
+insistir con otro lector, o cuando la tarjeta responde mejor en otro momento, gastando lo mínimo
+de su vida. Si se corta, queda a medias y se continúa como cualquier copia.
+
 **Progreso por tiempo.** `_Copia.fraccion` estima el tiempo restante como
 $\hat t = |\sigma^{-1}(\texttt{?})| / v_1 + n_{\text{sect}} \cdot \hat t_{\text{sect}}$, donde
 $v_1$ es el ritmo medido en la fase 1 y $\hat t_{\text{sect}}$ se mide después de 8 lecturas
@@ -293,7 +302,8 @@ $$e(f) = \begin{cases}
 |---|---|
 | Listado de discos (PowerShell `Get-Disk`, plan B WMI) | `core/discos.py:listar_discos` |
 | Lector con tiempo límite y `CancelIoEx` | `core/discos.py:_LectorDisco`, `_Trabajador`, `_cancelar_lectura` |
-| Mapa (formato ddrescue) | `core/discos.py:_Mapa`, `leer_mapa`, `copia_pendiente`, `misma_tarjeta` |
+| Mapa (formato ddrescue) | `core/discos.py:_Mapa`, `leer_mapa`, `copia_pendiente`, `copia_terminada`, `misma_tarjeta` |
+| Segunda lectura (solo lo que faltó) | `core/discos.py:segunda_lectura`; `servicio/trabajos.py:_copia_con_huecos` |
 | Fases 1–4 | `core/discos.py:_Copia._pasada_con_saltos`, `_barrido`, `_recorte`, `_raspado`, `_reintentar`, `ejecutar` |
 | API de copia | `core/discos.py:crear_imagen` → `{bytes, sectores_malos, bytes_ilegibles, bytes_rescatados, mapa, reanudada}` |
 | Particiones y geometría | `core/sistema_archivos.py:localizar_particiones`, `abrir_volumen`, `_elegir_parametros` |
@@ -324,7 +334,8 @@ inyectado (`tests/test_imagen_fases.py:DiscoSimulado`) que tiene sectores malos,
 
 | Archivo | Casos | Tiempo | Cubre |
 |---|---|---|---|
-| `tests/test_imagen_fases.py` | 32 ✔ | 14,2 s | P1: copia idéntica, 4 fases en orden, salto exponencial, zona lenta, reintentos, formato de mapa, guardado atómico, mapa de ddrescue, desconexión y reanudación, `CancelIoEx` real |
+| `tests/test_imagen_fases.py` | 37 ✔ | 10,5 s | P1: copia idéntica, 4 fases en orden, salto exponencial, zona lenta, reintentos, formato de mapa, guardado atómico, mapa de ddrescue, desconexión y reanudación, `CancelIoEx` real; segunda lectura: lee solo lo que faltó, no toca la copia anterior, lo que sigue ilegible queda en el mapa y el registro, se continúa si se corta |
+| `tests/test_servicio.py` (`test_al_repetir_con_otro_lector…`, `test_una_copia_con_huecos_de_otra_tarjeta…`) | 2 ✔ | 3 s | P1: al repetir el trabajo con otro lector se lee menos de ¼ de la tarjeta y salen más fotos completas; una copia de otra tarjeta no se usa |
 | `tests/test_recuperacion.py` | 44 ✔ | 102 s | P2–P5: firmas, tamaños, FAT12/16/32, ciclos, fragmentado, JPEG falso en AVI, sin sistema de archivos, no sobrescribir, cancelación, regresión con la tarjeta real |
 | `tests/test_reensamblar_jpeg.py` | 10 ✔ | 15 s | P3: fotos en trozos en una tarjeta formateada (sin FAT ni directorio) reunidas por su contenido, con EXIF, con intervalos menores que una fila, sin RST (método secuencial) y con trozos que empiezan sin marcador; una foto distinta no se da por buena ni se mezclan fotos con las mismas tablas; la medida no se salta la cabecera de otra foto |
 | `tests/test_exfat.py` | 45 ✔ | 0,8 s | P2: geometría y suma de exFAT, mapa de bits, `NoFatChain`, nombres largos, borrados, fusión FAT1/FAT2, `enlace_sospechoso`, geometría de la tarjeta real |
@@ -478,7 +489,8 @@ cuatro detectores probados confunden estas mezclas con fotos reales (detalle en 
 
 1. **Copia:** `--min-read-rate` (tratar lo lento como error según el ritmo, no solo con un tope
    de tiempo), *domain mapfile* (leer primero la FAT, los directorios y los clusters de los
-   archivos elegidos) y fusionar mapas de varias lecturas o lectores, al estilo de `ddrescuelog`
+   archivos elegidos) y fusionar dos copias hechas por separado (la segunda lectura ya parte de una
+   copia terminada, pero no junta dos copias sueltas), al estilo de `ddrescuelog`
    y del `dvmerge` de dvrescue
    ([gnu.org/software/ddrescue/manual](https://www.gnu.org/software/ddrescue/manual/ddrescue_manual.html),
    [github.com/mipops/dvrescue](https://github.com/mipops/dvrescue)).

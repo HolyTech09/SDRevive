@@ -502,15 +502,37 @@ def copia_pendiente(salida: Path, tam_disco: int | None = None) -> dict | None:
             "bytes_pendientes": mapa.total - hecho}
 
 
-def misma_tarjeta(disco: Disco, salida: Path, *, lector=None, muestras: int = 16) -> bool:
-    """¿La copia a medias de `salida` es de ESTA tarjeta? Compara con el disco unos cuantos
-    sectores que el mapa da por copiados (el primero, donde va el arranque, y otros repartidos).
+def copia_terminada(salida: Path, tam_disco: int | None = None) -> dict | None:
+    """¿Hay en `salida` una copia TERMINADA con su mapa? (la que deja crear_imagen al acabar)
+
+    Devuelve None si no la hay. Si la hay: {"mapa": Path, "bytes": int, "bytes_rescatados": int,
+    "bytes_ilegibles": int}; lo ilegible es lo que una segunda lectura puede intentar rescatar."""
+    salida = Path(salida)
+    ruta = _ruta_mapa(salida)
+    try:
+        if not salida.is_file() or not ruta.is_file():
+            return None
+        mapa, general = _Mapa.cargar(ruta)
+        if general != HECHO or salida.stat().st_size != mapa.total:
+            return None
+    except (OSError, ValueError):
+        return None
+    if tam_disco is not None and mapa.total != tam_disco:
+        return None
+    hecho = mapa.cuenta[HECHO]
+    return {"mapa": ruta, "bytes": mapa.total, "bytes_rescatados": hecho, "bytes_ilegibles": mapa.total - hecho}
+
+
+def misma_tarjeta(disco: Disco, salida: Path, *, lector=None, muestras: int = 16, terminada: bool = False) -> bool:
+    """¿La copia de `salida` (a medias, o terminada con `terminada=True`) es de ESTA tarjeta?
+    Compara con el disco unos cuantos sectores que el mapa da por copiados (el primero, donde va
+    el arranque, y otros repartidos).
 
     El mapa solo guarda el tamaño; dos tarjetas del mismo modelo miden lo mismo, y continuar la
     copia de una con la otra las mezclaria sin que nadie lo notara. False si algo no coincide o
     si no se pudo comparar nada. Solo lee: ni el disco ni la copia se tocan."""
     salida = Path(salida)
-    if copia_pendiente(salida, disco.tam) is None:
+    if (copia_terminada if terminada else copia_pendiente)(salida, disco.tam) is None:
         return False
     try:
         mapa, _general = _Mapa.cargar(_ruta_mapa(salida))
@@ -1092,5 +1114,75 @@ def crear_imagen(disco: Disco, salida: Path, progreso: ProgresoCb = sin_progreso
             "mapa": ruta_mapa, "reanudada": reanudada}
 
 
-__all__ = ["listar_discos", "crear_imagen", "copia_pendiente", "misma_tarjeta", "leer_mapa", "Cancelado",
+def segunda_lectura(disco: Disco, base: Path, salida: Path, progreso: ProgresoCb = sin_progreso,
+                    cancel: Cancelador | None = None, *, lector=None, reintentos: int | None = None,
+                    limite_lectura_s: float | None = None) -> dict:
+    """Vuelve a leer de la tarjeta SOLO lo que la copia terminada `base` no pudo leer, y deja el
+    resultado en una copia NUEVA `salida` (lo que `base` ya tenía, más lo que se rescate ahora).
+
+    Sirve para insistir con otro lector, o cuando la tarjeta responde mejor en otro momento, sin
+    volver a leer la tarjeta entera (lo que más la desgasta). `base` solo se lee: no se toca ni
+    ella ni su mapa. Quien llama tiene que haber comprobado que `base` es de esta tarjeta
+    (misma_tarjeta(..., terminada=True)).
+
+    La lectura de lo que faltaba es la de crear_imagen, por fases y con su mapa: si se corta o se
+    cancela, `salida` queda a medias y crear_imagen la continúa. Devuelve lo mismo que
+    crear_imagen, más "base" y "bytes_recuperados_ahora" (lo ilegible en `base` que ahora sí
+    se leyó)."""
+    base, salida = Path(base), Path(salida)
+    cancel = cancel or Cancelador()
+    previa = copia_terminada(base, disco.tam)
+    if previa is None:
+        raise ValueError(f"{base.name} no es una copia terminada de una tarjeta de este tamaño.")
+    if salida.exists() or _ruta_mapa(salida).exists():
+        raise FileExistsError(f"Ya existe un archivo con ese nombre y no se va a sobrescribir: {salida}")
+    if os.path.realpath(salida) == os.path.realpath(base):
+        raise ValueError("La copia nueva no puede ser la misma que la anterior.")
+    mapa, _general = _Mapa.cargar(_ruta_mapa(base))
+    faltan = [(a, b) for a, b in mapa.zonas() if mapa.estado(a) != HECHO]
+    total = mapa.total
+
+    # 1. lo que ya estaba bien pasa tal cual a la copia nueva (los ceros, como hueco)
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    trozo = 8 * 1024 * 1024
+    hecho = False
+    try:
+        with open(base, "rb") as src, open(salida, "xb") as dst:      # 'x': nunca sobrescribe
+            _marcar_dispersa(dst)
+            pos = 0
+            while pos < total:
+                cancel.comprobar()
+                datos = src.read(min(trozo, total - pos))
+                if not datos:
+                    raise OSError(f"{base.name} es más corta que su mapa.")
+                if datos.count(0) == len(datos):
+                    dst.seek(len(datos), os.SEEK_CUR)
+                else:
+                    dst.write(datos)
+                pos += len(datos)
+                progreso(0.0, f"Preparando la segunda lectura: {_tam(pos)} de {_tam(total)} de la copia anterior")
+            dst.truncate(total)
+        for a, b in faltan:
+            mapa.marcar(a, b, SIN_INTENTAR)
+        mapa.guardar(_ruta_mapa(salida), 0, SIN_INTENTAR, 1,
+                     f"SDRevive: segunda lectura de {base.name} bytes={total}")
+        hecho = True
+    finally:
+        if not hecho:
+            for ruta in (salida, _ruta_mapa(salida)):
+                try:
+                    ruta.unlink()
+                except OSError:
+                    pass
+
+    # 2. lo que faltaba se lee de la tarjeta, por fases (crear_imagen continúa esta copia)
+    r = crear_imagen(disco, salida, progreso, cancel, lector=lector, reanudar=True,
+                     reintentos=reintentos, limite_lectura_s=limite_lectura_s)
+    r["base"] = base
+    r["bytes_recuperados_ahora"] = max(0, previa["bytes_ilegibles"] - r["bytes_ilegibles"])
+    return r
+
+
+__all__ = ["listar_discos", "crear_imagen", "copia_pendiente", "copia_terminada", "segunda_lectura",
+           "misma_tarjeta", "leer_mapa", "Cancelado",
            "TarjetaDesconectada", "LecturaLenta"]

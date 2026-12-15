@@ -89,6 +89,33 @@ def _copia_a_medias(discos, salida: Path, origen: Disco) -> Optional[Path]:
     return None
 
 
+def _copia_con_huecos(discos, salida: Path, origen: Disco) -> Optional[Path]:
+    """Una copia TERMINADA de esta tarjeta en `salida` a la que le faltan zonas sin leer (la de
+    menos huecos), o None. Con ella basta volver a leer esas zonas, no la tarjeta entera."""
+    terminada = getattr(discos, "copia_terminada", None)
+    misma = getattr(discos, "misma_tarjeta", None)
+    if terminada is None or misma is None or getattr(discos, "segunda_lectura", None) is None:
+        return None
+    try:
+        candidatas = sorted(salida.glob("imagen_disco*.img"))
+    except OSError:
+        return None
+    mejores = []
+    for ruta in candidatas:
+        info = terminada(ruta, origen.tam)
+        if info and info["bytes_ilegibles"] > 0:
+            mejores.append((info["bytes_ilegibles"], ruta))
+    for _faltan, ruta in sorted(mejores):
+        try:
+            if misma(origen, ruta, terminada=True, muestras=32):
+                return ruta
+        except Cancelado:
+            raise
+        except Exception:       # noqa: BLE001 - ante la duda se hace una copia nueva entera
+            continue
+    return None
+
+
 def trabajo_recuperar(ctx: Contexto, origen: Union[Disco, Path], salida: Path,
                       filtro: str = "todo") -> None:
     """Si `origen` es un Disco: copia a <salida>/imagen_disco.img y luego recupera.
@@ -111,6 +138,7 @@ def trabajo_recuperar(ctx: Contexto, origen: Union[Disco, Path], salida: Path,
         discos = _motor("discos")
         ctx.progreso(0.0, "Copiando la tarjeta (solo lectura)…")
         continuada = _copia_a_medias(discos, salida, origen)
+        base = None if continuada else _copia_con_huecos(discos, salida, origen)
         imagen = continuada or ruta_unica(salida, "imagen_disco.img")
 
         # La barra se reparte por tiempo: a medida que la copia avanza se sabe cuanto va a
@@ -132,10 +160,14 @@ def trabajo_recuperar(ctx: Contexto, origen: Union[Disco, Path], salida: Path,
             ctx.progreso(reparto["max"], m)
 
         try:
-            info = discos.crear_imagen(origen, imagen, progreso=avance_copia, cancel=ctx.cancel)
+            if base is not None:
+                ctx.progreso(0.0, "Ya hay una copia de esta tarjeta: se vuelve a leer solo lo que faltó…")
+                info = discos.segunda_lectura(origen, base, imagen, progreso=avance_copia, cancel=ctx.cancel)
+            else:
+                info = discos.crear_imagen(origen, imagen, progreso=avance_copia, cancel=ctx.cancel)
         except Cancelado:
             if imagen.exists():
-                if continuada is not None:
+                if continuada is not None or base is not None:
                     ctx.nota(f"La copia de la tarjeta sigue a medias en {imagen.name}: si repites el "
                              "trabajo con esta misma carpeta de salida, continuará donde se quedó.")
                 else:
@@ -150,6 +182,13 @@ def trabajo_recuperar(ctx: Contexto, origen: Union[Disco, Path], salida: Path,
         if continuada is not None:
             ctx.nota(f"Se continuó la copia que había quedado a medias ({imagen.name}) en vez de "
                      "empezar otra desde cero.")
+        if base is not None:
+            ahora = int((info or {}).get("bytes_recuperados_ahora") or 0)
+            ctx.nota(f"Ya había una copia de esta tarjeta ({base.name}) con partes sin leer: en vez de "
+                     f"copiarla entera otra vez, se volvió a leer solo eso y se guardó en {imagen.name} "
+                     f"({base.name} no se tocó). "
+                     + (f"Esta vez se rescataron {utiles.tam_legible(ahora)} más." if ahora
+                        else "Esta vez tampoco se pudo leer nada más de esas partes."))
         sectores_malos = list((info or {}).get("sectores_malos") or [])
         malos = len(sectores_malos)
         if not malos:
@@ -165,7 +204,11 @@ def trabajo_recuperar(ctx: Contexto, origen: Union[Disco, Path], salida: Path,
                      "lo que había ahí se perdió.")
             if origen.tam > 0 and perdido * 100 >= origen.tam:
                 ctx.nota("ATENCIÓN: falta una parte importante de la tarjeta, así que la recuperación "
-                         "está incompleta. Prueba con otro lector de tarjetas y repite el trabajo.")
+                         "está incompleta. Prueba con otro lector de tarjetas y repite el trabajo con "
+                         "esta misma carpeta: solo se volverá a leer lo que faltó.")
+            else:
+                ctx.nota("Si repites el trabajo con esta misma carpeta (mejor con otro lector de "
+                         "tarjetas), solo se volverá a leer lo que faltó.")
         duro = time.monotonic() - t_copia
         inicio = max(reparto["max"], min(0.98, duro / (duro + busqueda_s)) if duro > 0 else 0.5)
     else:

@@ -62,6 +62,8 @@ busca las fotos y videos dentro de esa copia guiándose por su contenido, aunque
 conectada no se elige nada por ti: los discos fijos internos aparecen al final de la
 lista, rotulados como tales, y antes de copiar uno el programa te pregunta y te dice
 cuánto ocupará la copia.
+Si la tarjeta tiene partes que no se dejan leer, repite el trabajo con la misma carpeta (mejor
+con otro lector): solo se vuelve a leer lo que faltó, no la tarjeta entera.
 Lo que va apareciendo se ve en una galería con miniaturas (también de los videos), que se
 filtra por fotos, videos o incompletos. Doble clic abre la vista grande (flechas para pasar),
 con «Abrir», «Mostrar en la carpeta» y «Mejorar…», que lo manda a la sección Mejorar.

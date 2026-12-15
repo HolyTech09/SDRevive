@@ -214,6 +214,45 @@ def test_la_nota_con_una_sola_zona(monkeypatch, tmp_path):
     assert "1 zona de la tarjeta no se pudo leer" in " ".join(c.notas), c.notas
 
 
+def test_al_repetir_con_otro_lector_solo_se_vuelve_a_leer_lo_que_falto(monkeypatch, tmp_path):
+    img, pos = _tarjeta()
+    malos = set(range(pos[3] // 512, pos[3] // 512 + 40))         # la foto 3 cae en zona ilegible
+    monkeypatch.setattr(discos, "_LectorDisco", lambda disco, limite=None: DiscoSimulado(img, malos=malos))
+    salida = tmp_path / "salida"
+    c1 = CtxSimple()
+    trabajos.trabajo_recuperar(c1, _disco(img), salida)
+    assert "solo se volverá a leer lo que faltó" in " ".join(c1.notas), c1.notas
+    base = salida / "imagen_disco.img"
+    viejo, mapa_viejo = base.read_bytes(), (salida / "imagen_disco.img.map").read_bytes()
+    ok_antes = sum(1 for r in c1.resultados if r.estado == OK)
+
+    otro = DiscoSimulado(img)                                      # otro lector: ahora se lee todo
+    monkeypatch.setattr(discos, "_LectorDisco", lambda disco, limite=None: otro)
+    c2 = CtxSimple()
+    trabajos.trabajo_recuperar(c2, _disco(img), tmp_path / "salida")
+    assert (salida / "imagen_disco_1.img").read_bytes() == img
+    assert base.read_bytes() == viejo and (salida / "imagen_disco.img.map").read_bytes() == mapa_viejo
+    assert sum(n for _p, n, _ in otro.lecturas) < len(img) // 4      # no se releyó la tarjeta entera
+    notas = " ".join(c2.notas)
+    assert "se volvió a leer solo eso" in notas and "imagen_disco_1.img" in notas, notas
+    assert utiles.tam_legible(40 * 512) in notas
+    assert sum(1 for r in c2.resultados if r.estado == OK) > ok_antes
+
+
+def test_una_copia_con_huecos_de_otra_tarjeta_no_se_usa(monkeypatch, tmp_path):
+    img, pos = _tarjeta()
+    monkeypatch.setattr(discos, "_LectorDisco", lambda disco, limite=None: DiscoSimulado(img, malos={pos[2] // 512 + 9}))
+    salida = tmp_path / "salida"
+    trabajos.trabajo_recuperar(CtxSimple(), _disco(img), salida)
+    otra = bytes(random.Random(21).randbytes(len(img)))
+    sim2 = DiscoSimulado(otra)
+    monkeypatch.setattr(discos, "_LectorDisco", lambda disco, limite=None: sim2)
+    c = CtxSimple()
+    trabajos.trabajo_recuperar(c, _disco(otra), salida)
+    assert (salida / "imagen_disco_1.img").read_bytes() == otra
+    assert "solo eso" not in " ".join(c.notas)
+
+
 # --------------------------------------------------------------------------
 # Tiempo restante
 # --------------------------------------------------------------------------

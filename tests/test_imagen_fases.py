@@ -631,3 +631,84 @@ def test_windows_suelta_de_verdad_una_lectura_bloqueada():
         os.close(w)
         hilo.join(2)
         tubo.close()
+
+
+# --------------------------------------------------------------------------
+# Segunda lectura: volver a leer solo lo que una copia terminada no pudo leer
+# --------------------------------------------------------------------------
+
+def _copia_con_huecos(tmp_path, datos, malos):
+    base = tmp_path / "base.img"
+    discos.crear_imagen(_disco(datos), base, lector=DiscoSimulado(datos, malos=malos))
+    return base, base.read_bytes(), (tmp_path / "base.img.map").read_bytes()
+
+
+def test_segunda_lectura_rescata_lo_que_falto_sin_tocar_la_anterior(tmp_path):
+    datos = random.Random(11).randbytes(2 * MB + 1536)
+    malos = set(range(300, 340)) | {1000, 3001}
+    base, bytes_base, mapa_base = _copia_con_huecos(tmp_path, datos, malos)
+    assert discos.copia_terminada(base, len(datos))["bytes_ilegibles"] == 42 * S
+
+    otro_lector = DiscoSimulado(datos)                   # con otro lector la tarjeta se deja leer
+    r = discos.segunda_lectura(_disco(datos), base, tmp_path / "nueva.img", lector=otro_lector)
+    assert (tmp_path / "nueva.img").read_bytes() == datos
+    assert r["sectores_malos"] == [] and r["bytes_ilegibles"] == 0
+    assert r["bytes_recuperados_ahora"] == 42 * S and r["base"] == base
+    assert discos.leer_mapa(tmp_path / "nueva.img.map")["estado"] == "+"
+    # la copia anterior y su mapa siguen tal cual
+    assert base.read_bytes() == bytes_base and (tmp_path / "base.img.map").read_bytes() == mapa_base
+    # de la tarjeta solo se leyó lo que faltaba, no la tarjeta entera
+    faltaban = _sectores([(a * S, (a + 1) * S) for a in malos])
+    leidos = {s for p, n, _ in otro_lector.lecturas for s in range(p // S, (p + n - 1) // S + 1)}
+    assert leidos <= faltaban | {s + d for s in faltaban for d in range(-128, 129)}
+    assert sum(n for _p, n, _ in otro_lector.lecturas) < len(datos) // 10
+
+
+def test_segunda_lectura_que_sigue_sin_poder_leer_parte(tmp_path):
+    datos = random.Random(12).randbytes(1 * MB + 512)
+    malos = set(range(100, 120)) | {1500}
+    base, _b, _m = _copia_con_huecos(tmp_path, datos, malos)
+    siguen = set(range(110, 120))                        # la mitad de la zona sigue sin leerse
+    r = discos.segunda_lectura(_disco(datos), base, tmp_path / "nueva.img", lector=DiscoSimulado(datos, malos=siguen))
+    assert (tmp_path / "nueva.img").read_bytes() == _esperado(datos, siguen)
+    assert r["sectores_malos"] == sorted(siguen)
+    assert r["bytes_recuperados_ahora"] == (len(malos) - len(siguen)) * S
+    assert _sectores(_zonas(tmp_path / "nueva.img.map", "-")) == siguen
+    # el registro de la copia nueva dice solo lo que sigue sin leerse (lo usa recuperar())
+    assert recuperacion._leer_registro(tmp_path / "nueva.img") == [(110, 119)]
+
+
+def test_segunda_lectura_cortada_se_continua_como_cualquier_copia(tmp_path):
+    datos = random.Random(13).randbytes(2 * MB)
+    malos = set(range(0, 600, 7))
+    base, _b, _m = _copia_con_huecos(tmp_path, datos, malos)
+    sim = DiscoSimulado(datos, desconecta_tras=15)
+    with pytest.raises(discos.TarjetaDesconectada):
+        discos.segunda_lectura(_disco(datos), base, tmp_path / "nueva.img", lector=sim)
+    assert discos.copia_pendiente(tmp_path / "nueva.img", len(datos)) is not None
+    sim.reconectar()
+    r = discos.crear_imagen(_disco(datos), tmp_path / "nueva.img", lector=sim)
+    assert r["reanudada"] and (tmp_path / "nueva.img").read_bytes() == datos
+
+
+def test_segunda_lectura_rechaza_lo_que_no_es_una_copia_terminada(tmp_path):
+    datos = random.Random(14).randbytes(1 * MB)
+    with pytest.raises(ValueError):
+        discos.segunda_lectura(_disco(datos), tmp_path / "no_existe.img", tmp_path / "n.img", lector=DiscoSimulado(datos))
+    base, _b, _m = _copia_con_huecos(tmp_path, datos, {5})
+    (tmp_path / "ocupado.img").write_bytes(b"de otro")
+    with pytest.raises(FileExistsError):
+        discos.segunda_lectura(_disco(datos), base, tmp_path / "ocupado.img", lector=DiscoSimulado(datos))
+    assert (tmp_path / "ocupado.img").read_bytes() == b"de otro"
+    with pytest.raises(ValueError):                       # copia de una tarjeta de otro tamaño
+        discos.segunda_lectura(_disco(datos + bytes(S)), base, tmp_path / "n.img", lector=DiscoSimulado(datos))
+
+
+def test_misma_tarjeta_tambien_para_una_copia_terminada(tmp_path):
+    datos = random.Random(15).randbytes(1 * MB)
+    base, _b, _m = _copia_con_huecos(tmp_path, datos, {9})
+    assert discos.misma_tarjeta(_disco(datos), base, lector=DiscoSimulado(datos), terminada=True)
+    otra = random.Random(16).randbytes(len(datos))
+    assert not discos.misma_tarjeta(_disco(otra), base, lector=DiscoSimulado(otra), terminada=True)
+    # sin terminada=True sigue buscando solo copias a medias
+    assert not discos.misma_tarjeta(_disco(datos), base, lector=DiscoSimulado(datos))
