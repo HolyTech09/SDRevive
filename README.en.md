@@ -9,7 +9,7 @@ won't open, converts them to other formats, takes their sound out, enhances old 
 the card or USB stick itself. Everything happens
 on your computer: nothing is uploaded or downloaded.
 
-![SDRevive: the Inicio (Home) screen, with the card ready to rescue and the other sections](docs/captura_inicio_web.png)
+![SDRevive rescuing a card: it is copied, the photos appear one by one and one opens large](docs/gif_rescate.gif)
 
 ## Documentation
 
@@ -79,6 +79,8 @@ damaged frame is replaced with the previous one and the result is measured again
 **Convertir (Convert).** Converts photos to JPG, PNG, TIFF, WEBP or BMP, and videos to MP4, MKV,
 AVI or MOV. It decides whether something is a photo or a video by looking at the content, not
 the name.
+
+![Mejorar (Enhance): the before/after curtain and the 100 % magnifier](docs/gif_mejorar.gif)
 
 **Mejorar (Enhance).** For old videos and photos (photo cameras, camcorders, old phones, scanned
 photos). You choose the final size (same, 1080p or 4K, without distorting the image and never
@@ -225,7 +227,7 @@ To work on the interface: `npm --prefix interfaz run dev` opens it in the browse
 `python -m pytest tests -q` (the test against `imagen\sd_nikon.img` is skipped if that file does
 not exist). The design is in `docs/DISENO.md`.
 
-Window screenshots: `docs/captura_inicio_web.png` (Inicio, with sample data) and `docs/captura_mejorar_web.png` (Mejorar, with the before/after viewer, from the previous design). All the images in the repository come from synthetic videos (a fractal with noise), never from photos of people.
+Window screenshots and GIFs (`docs/captura_*.png`, `docs/gif_*.gif`): taken from the interface with sample data, with `python empaquetado/hacer_muestras.py` and `python empaquetado/hacer_capturas.py` (needs `npm --prefix interfaz run dev` and Microsoft Edge). All the images in the repository come from synthetic videos (a fractal with noise), never from photos of people.
 
 ## Third-party credits
 

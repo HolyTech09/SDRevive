@@ -9,7 +9,7 @@ repara archivos que no abren, los cambia de formato, saca su sonido, mejora vide
 la propia tarjeta o memoria USB. Todo se hace en tu computadora:
 no sube ni descarga nada.
 
-![SDRevive: la pantalla de Inicio, con la tarjeta lista para rescatar y las demás secciones](docs/captura_inicio_web.png)
+![SDRevive rescatando una tarjeta: se copia, van apareciendo las fotos y se abre una en grande](docs/gif_rescate.gif)
 
 ## Documentación
 
@@ -78,6 +78,8 @@ se cambia por el anterior y el resultado se vuelve a medir.
 
 **Convertir.** Pasa fotos a JPG, PNG, TIFF, WEBP o BMP, y videos a MP4, MKV, AVI o MOV.
 Decide si es foto o video mirando el contenido, no el nombre.
+
+![Mejorar: la cortina antes/después y la lupa al 100 %](docs/gif_mejorar.gif)
 
 **Mejorar.** Para videos y fotos viejos (cámaras de fotos, videocámaras, celulares antiguos,
 fotos escaneadas). Eliges
@@ -220,7 +222,7 @@ de ejemplo (sin Python), y `RECUPERADOR_DEV=1` + `python app.py` la abre en la v
 `python -m pytest tests -q` (la prueba contra `imagen\sd_nikon.img` se salta si ese
 archivo no existe). El diseño está en `docs/DISENO.md`.
 
-Capturas de la ventana: `docs/captura_inicio_web.png` (Inicio, con datos de ejemplo) y `docs/captura_mejorar_web.png` (Mejorar, con el visor antes/después, del diseño anterior). Todas las imágenes del repositorio salen de videos sintéticos (un fractal con ruido), nunca de fotos de personas.
+Capturas y GIF de la ventana (`docs/captura_*.png`, `docs/gif_*.gif`): salen de la interfaz con datos de ejemplo, con `python empaquetado/hacer_muestras.py` y `python empaquetado/hacer_capturas.py` (necesita `npm --prefix interfaz run dev` y Microsoft Edge). Todas las imágenes del repositorio salen de videos sintéticos (un fractal con ruido), nunca de fotos de personas.
 
 ## Créditos de terceros
 

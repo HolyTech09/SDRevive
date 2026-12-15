@@ -113,7 +113,7 @@ function simulada(): Api {
     },
     async guardar_ajuste() { return true; },
     async tema_ventana() { return true; },
-    async elegir_carpeta() { return "D:\\Videos\\Mejorados"; },
+    async elegir_carpeta() { return "D:\\Rescate"; },
     async elegir_archivos() { return ejemplos.map((e) => e.ruta); },
     async expandir(rutas) {
       return rutas.map((r) => ejemplos.find((e) => e.ruta === r) ??
@@ -131,7 +131,10 @@ function simulada(): Api {
         ? { ancho: 640, alto: 480, fps: 30, duracion: 72.3, codec: "mjpeg", sonido: "pcm_u8", frecuencia: 8000, entrelazado: false }
         : { ancho: 640, alto: 480, fps: 30, duracion: 9.07, codec: "mjpeg", sonido: "pcm_u8", frecuencia: 8000, entrelazado: false };
     },
-    async miniatura() { return "muestra/mini.jpg"; },
+    async miniatura(ruta) {
+      const m = /REC_0*(\d+)\.JPG$/i.exec(ruta);
+      return m ? `muestra/f${String(((Number(m[1]) - 1) % 12) + 1).padStart(2, "0")}.jpg` : "muestra/mini.jpg";
+    },
     async vista_previa(ruta, op, segundo) {
       await espera(op.metodo === "ia_video" ? 1800 : op.metodo === "ia" ? 900 : 300);
       // una foto simulada de 4000×3000: ya llega a 4K, así que no se agranda
@@ -168,6 +171,34 @@ function simulada(): Api {
         })();
         return { ok: true, trabajo: id };
       }
+      if (clase === "recuperar") {
+        // rescate de ejemplo: primero la copia de la tarjeta, después van apareciendo los hallazgos
+        (async () => {
+          for (let i = 0; i <= 20 && vivos.has(id); i++) {
+            await espera(110);
+            emitir({ trabajo: id, tipo: "progreso", fraccion: i / 20 * 0.4, texto: `Copiando la tarjeta: ${Math.round(i / 20 * 3904)} de 3904 MB`, segundos: i * 0.1 });
+          }
+          const piezas = 16;
+          for (let k = 0; k < piezas && vivos.has(id); k++) {
+            await espera(260);
+            const video = k === 5 || k === 11;
+            const parcial = k === 8;
+            const num = String(k + 1).padStart(6, "0");
+            emitir({ trabajo: id, tipo: "progreso", fraccion: 0.4 + (k + 1) / piezas * 0.6, texto: "Buscando fotos y videos en la copia…", segundos: 2 + k * 0.3 });
+            emitir({ trabajo: id, tipo: "resultado", resultado: {
+              origen: `sector ${120000 + k * 9000}`, salida: `D:\\Rescate\\REC_${num}.${video ? "AVI" : "JPG"}`,
+              tipo: video ? "AVI" : "JPG", clase: video ? "video" : "foto", tipo_llano: video ? "Video" : "Foto",
+              estado: parcial ? "PARCIAL" : "OK",
+              detalle: parcial ? "Le falta la parte de abajo: la tarjeta estaba dañada ahí." : video ? "Comprobado: se reproduce entero (0:09)." : "Comprobada: se ve entera.",
+              tam: video ? 48_000_000 : 2_400_000, tam_legible: video ? "45.8 MB" : "2.3 MB",
+              miniatura: video ? null : `muestra/f${String((k % 12) + 1).padStart(2, "0")}.jpg` } });
+          }
+          if (vivos.has(id)) emitir({ trabajo: id, tipo: "fin", resumen: "14 fotos y 2 videos rescatados; 1 parcial", notas: [], segundos: 7, valor: null });
+          else emitir({ trabajo: id, tipo: "cancelado", resumen: "", notas: [] });
+          vivos.delete(id);
+        })();
+        return { ok: true, trabajo: id };
+      }
       if (clase === "revisar") {
         (async () => {
           for (const [i, r] of ((datos.rutas as string[]) ?? []).entries()) {
@@ -189,7 +220,7 @@ function simulada(): Api {
           emitir({ trabajo: id, tipo: "progreso", fraccion: i / 40, texto: `Trabajando en ${rutas[Math.min(rutas.length - 1, Math.floor(i / 40 * rutas.length))].split("\\").pop()}…`, segundos: i * 0.12 });
           if (i % Math.ceil(40 / rutas.length) === 0 && i > 0) {
             const k = Math.min(rutas.length - 1, Math.floor(i / 40 * rutas.length) - 1);
-            emitir({ trabajo: id, tipo: "resultado", resultado: { origen: rutas[k], salida: "D:\\Salida\\x", tipo: "MP4", clase: "video",
+            emitir({ trabajo: id, tipo: "resultado", resultado: { origen: rutas[k], salida: `D:\\Salida\\mejorado_${k + 1}.mp4`, tipo: "MP4", clase: "video",
               tipo_llano: "Video", estado: k === 1 ? "PARCIAL" : "OK", detalle: k === 1 ? "Faltan 2 s del final: la tarjeta estaba dañada ahí." : "Comprobado: se reproduce entero (0:09).",
               tam: 48_000_000, tam_legible: "45.8 MB", miniatura: null } });
           }
