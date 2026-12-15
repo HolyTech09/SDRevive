@@ -24,7 +24,7 @@ video. Overview: [README.en.md](README.en.md). How each part works and how it wa
 
 1. **Originals are read-only.** The card, its `.img` copy and the user's files are opened
    only for reading. Never write to a source. The one exception is
-   `recuperador/core/salud_tarjeta.py` («Cuidar tarjeta»): it writes to a card only after
+   `recuperador/core/salud_tarjeta.py` («Revisar tarjeta»): it writes to a card only after
    `exigir_copia` confirms a finished `.img` of that same card (or its own seal), only to
    removable disks, and only after the user confirms in the UI. Keep those three gates.
 2. **No network.** The app never uploads or downloads anything at runtime. Do not add

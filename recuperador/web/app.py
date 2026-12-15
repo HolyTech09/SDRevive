@@ -14,7 +14,7 @@ from .puente import Api
 
 ESTATICO = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2])) / "recuperador" / "web" / "estatico" \
     if getattr(sys, "frozen", False) else Path(__file__).resolve().parent / "estatico"
-FONDO = {"claro": "#f1f4f3", "oscuro": "#111515"}
+FONDO = {"claro": "#f3f2f8", "oscuro": "#12101f"}   # = --fondo de la interfaz
 
 
 def _registrar_soltar(ventana, api: Api) -> None:
@@ -48,6 +48,16 @@ def barra_titulo(oscura: bool, titulo: str = "SDRevive") -> None:
         pass
 
 
+def al_cerrar(api: Api) -> bool:
+    """Al pulsar la X. Con un trabajo en curso no se cierra a ciegas: la interfaz pregunta primero
+    (un rescate de horas o un formateo no se cortan por un clic). Devuelve False para no cerrar."""
+    if api.ocupado() and not api._cerrar_ya:
+        api._avisar({"trabajo": "", "tipo": "cerrar"})
+        return False
+    api.cancelar()              # que ningún trabajo quede escribiendo a medias
+    return True
+
+
 def crear(prueba=None):
     """Crea la ventana. `prueba(ventana)` corre al cargar (lo usan las pruebas automáticas)."""
     import webview
@@ -58,7 +68,7 @@ def crear(prueba=None):
         raise FileNotFoundError(f"Falta la interfaz compilada en {ESTATICO}. Compílala con: npm --prefix interfaz run build")
     tema = "oscuro" if api._leer_ajustes().get("tema") == "oscuro" else "claro"
     ventana = webview.create_window("SDRevive", url, js_api=api, width=1360, height=860, min_size=(1100, 700),
-                                    background_color=FONDO[tema], text_select=False)
+                                    background_color=FONDO[tema], text_select=False, zoomable=True)
     api._poner_ventana(ventana)
 
     def al_cargar() -> None:
@@ -72,10 +82,7 @@ def crear(prueba=None):
 
     ventana.events.loaded += al_cargar
 
-    def al_cerrar() -> None:
-        api.cancelar()          # que ningún trabajo quede escribiendo a medias
-
-    ventana.events.closing += al_cerrar
+    ventana.events.closing += lambda: al_cerrar(api)
     return ventana
 
 

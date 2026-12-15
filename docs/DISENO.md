@@ -257,14 +257,24 @@ principal fijo abajo, y la tira de avance abajo. **Tema oscuro** (botón del rie
 ajuste `tema` y, sin ajuste, sigue al de Windows): la misma mesa con la luz apagada. «Parcial» va en
 ámbar y «Completo» en verde, en pastillas. Segoe UI Variable; Cascadia Mono solo para rutas, tamaños y
 datos técnicos. La barra de título de Windows y el fondo de la ventana siguen al tema
-(`app.barra_titulo`, `Api.tema_ventana`). **Luz y movimiento**: detrás de todo, tres manchas de luz muy
-desenfocadas se mueven despacio (`.aurora`) y las tarjetas y el riel son de vidrio translúcido
-(`backdrop-filter`), así que esa luz se asoma por ellos. Las secciones entran enfocándose, las cifras de
-la cabecera entran rodando al cambiar, el icono del riel brinca al elegirlo, la chispa del logo destella
-de vez en cuando, al terminar un trabajo saltan chispas desde la barra y el tema nuevo se abre en
-círculo desde su botón (View Transitions). **Animaciones** (botón ✦ del riel; ajuste `movimiento`): sin
-ajuste siguen a Windows (si están apagadas allí, queda solo un fundido corto); el botón las enciende o
-las quita a mano.
+(`app.barra_titulo`, `Api.tema_ventana`). **Luz y movimiento**: detrás de todo hay tres manchas de luz muy desenfocadas y quietas (`.aurora`);
+las tarjetas y el riel son de vidrio apenas translúcido (90 % opaco, `backdrop-filter`). Nada se mueve
+solo ni rebota (lo que se mueve solo marea): las secciones entran con un fundido corto, las fotos
+rescatadas aparecen en 0.45 s, la chispa del logo destella solo al pasar el ratón, al terminar un trabajo
+saltan chispas desde la barra y el tema nuevo se abre en círculo desde su botón (View Transitions).
+**Ajustes** (botón del riel): tema, **animaciones** (ajuste `movimiento`; sin ajuste siguen a Windows; si
+están apagadas queda un fundido corto, pero los indicadores de espera siguen girando para que no
+parezca colgada) y **letra grande** (ajuste `letra`; además la ventana acepta Ctrl + rueda). Letra base de
+14.5 px y nada por debajo de 12.5 px. **Para quien no es técnico** (auditoría de UX): «Rescatar fotos»
+dice qué falta para empezar justo encima del botón, solo lista tarjetas (los discos de la computadora,
+bajo «Mostrar otros discos»; el de Windows, desactivado), abre las fotos con un clic y nombra los
+estados igual en todas partes («Completo», «A medias», «No se pudo»), con «Intentar repararla…» en las
+que quedaron a medias. Mientras hay un trabajo, sus ajustes quedan bloqueados, y cerrar la ventana
+pregunta antes de detenerlo (`app.al_cerrar`). Al terminar o fallar, la tira de avance muestra el texto
+completo, con «Intentar de nuevo». «Revisar tarjeta» separa en rojo lo que borra todo, propone sola la
+copia que dejó el rescate (`Api.copia_sugerida`) y confirma con botones explícitos («Sí, borrar todo en
+…»). La interfaz de ejemplo (`api.ts`, datos falsos) solo existe al desarrollar en el navegador: la app
+compilada espera a la ventana el tiempo que haga falta y nunca muestra fotos de ejemplo como reales.
 
 - **Mejorar**: visor antes/después con cortina arrastrable (doble clic = 100 %), línea de tiempo
   con miniaturas para elegir el cuadro, y la vista previa al tamaño final con el método elegido

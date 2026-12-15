@@ -8,7 +8,7 @@ const OTRAS = [
   { s: "mejorar", nombre: "Mejorar", texto: "Videos y fotos viejos hasta 4K, con la imagen y el sonido limpios." },
   { s: "convertir", nombre: "Convertir", texto: "A formatos que abre cualquier equipo." },
   { s: "sonido", nombre: "Sonido", texto: "Sácalo de tus videos o déjalo listo para editar." },
-  { s: "tarjeta", nombre: "Cuidar tarjeta", texto: "Por qué falla una tarjeta y cómo dejarla lista." },
+  { s: "tarjeta", nombre: "Revisar tarjeta", texto: "Por qué falla una tarjeta y cómo dejarla lista." },
 ] as const;
 
 function saludo(): string {
@@ -55,8 +55,8 @@ export default function Inicio({ visible, ir, ocupadas }:
   return (
     <main className="panel">
       <header className="inicio-cab">
-        <h1 className="saludo">{saludo()}</h1>
-        <p>Tus fotos y videos, de vuelta.</p>
+        <h1 className="saludo">Rescata tus fotos y videos</h1>
+        <p>{saludo()}. Conecta la tarjeta y sigue los tres pasos.</p>
       </header>
 
       <section className="mesa" aria-label="Rescatar una tarjeta">
@@ -70,7 +70,7 @@ export default function Inicio({ visible, ir, ocupadas }:
                   : <>{t.tam_legible}{tarjetas.length > 1 ? ` · y ${tarjetas.length - 1} más` : ""} · lista para rescatar</>}</p>
               </> : <>
                 <h2>Conecta la tarjeta</h2>
-                <p className="sub">Ponla en el lector de la computadora; aparece aquí sola. También sirve una copia <span className="num">.img</span>.</p>
+                <p className="sub">Ponla en el lector de la computadora; aparece aquí sola. También sirve una copia de la tarjeta que ya hayas hecho con SDRevive.</p>
               </>}
           </div>
           <ol className="pasos">
@@ -80,7 +80,7 @@ export default function Inicio({ visible, ir, ocupadas }:
           </ol>
           <div className="mesa-acciones">
             <button className="boton principal" onClick={() => ir("recuperar")}>
-              <Icono n="tarjeta" t={17} /> {rescatando ? "Ver el rescate" : t ? "Rescatar esta tarjeta" : "Abrir Recuperar"}
+              <Icono n="tarjeta" t={17} /> {rescatando ? "Ver el rescate" : t ? "Rescatar esta tarjeta" : "Ver cómo rescatar"}
             </button>
             <button className="enlace" onClick={buscar} disabled={discos === null}>Buscar de nuevo</button>
           </div>
@@ -103,7 +103,7 @@ export default function Inicio({ visible, ir, ocupadas }:
       <footer className="promesa">
         <Icono n="escudo" t={16} />
         <span><b>Tus originales solo se leen.</b> Nada se modifica ni se borra, y nada sale de tu computadora. Solo
-          «Cuidar tarjeta» escribe en una tarjeta, y solo después de copiarla y de que tú lo confirmes.</span>
+          «Revisar tarjeta» escribe en una tarjeta, y solo después de copiarla y de que tú lo confirmes.</span>
       </footer>
     </main>
   );

@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, type Resultado } from "../api";
 import { EstadoArchivo, Icono } from "../componentes";
 
 type Filtro = "todo" | "foto" | "video" | "danado";
+
+/** Manda archivos a la sección Reparar (la escucha Reparar.tsx). */
+export function mandarAReparar(rutas: string[]) {
+  window.dispatchEvent(new CustomEvent("recuperador:reparar", { detail: rutas }));
+  location.hash = "#reparar";
+}
 
 /** Manda archivos a la sección Mejorar (la escucha Mejorar.tsx). */
 export function mandarAMejorar(rutas: string[]) {
@@ -26,16 +33,16 @@ export default function Galeria({ piezas }: { piezas: Resultado[] }) {
     filtro === "todo" ? true : filtro === "danado" ? p.estado !== "OK" : p.clase === filtro), [piezas, filtro]);
   const actual = abierta != null ? vistas[abierta] : undefined;
 
-  const filtros: [Filtro, string][] = [["todo", "Todo"], ["foto", "Fotos"], ["video", "Videos"], ["danado", "Incompletos"]];
+  const filtros: [Filtro, string][] = [["todo", "Todo"], ["foto", "Fotos"], ["video", "Videos"], ["danado", "A medias"]];
   return (
     <div className="galeria-marco">
-      <div className="galeria-filtros" role="tablist" aria-label="Mostrar">
+      <div className="galeria-filtros" role="group" aria-label="Mostrar">
         {filtros.map(([f, t]) => (
-          <button key={f} role="tab" aria-selected={filtro === f} disabled={!cuenta[f] && f !== "todo"}
+          <button key={f} aria-pressed={filtro === f} disabled={!cuenta[f] && f !== "todo"}
             onClick={() => { setFiltro(f); setAbierta(null); }}>{t} <span>{cuenta[f]}</span></button>
         ))}
         <span className="esp" />
-        <span className="tenue">Doble clic para verla en grande</span>
+        <span className="tenue">Pulsa una para verla en grande</span>
       </div>
       <div className="galeria">
         {vistas.map((h, i) => <Pieza key={h.salida ?? h.origen + i} h={h} orden={i} abrir={() => setAbierta(i)} />)}
@@ -62,8 +69,7 @@ function Pieza({ h, orden, abrir }: { h: Resultado; orden: number; abrir: () => 
     return () => ob.disconnect();
   }, [h.salida, h.clase, mini]);
   return (
-    <button ref={ref} className="pieza" title={`${nombre(h)}\n${h.detalle}`} onDoubleClick={abrir}
-      onKeyDown={(e) => e.key === "Enter" && abrir()}>
+    <button ref={ref} className="pieza" title={`${nombre(h)}\n${h.detalle}`} onClick={abrir}>
       {/* «revelada»: la foto aparece como en el cuarto oscuro; las que llegan juntas (al
           cambiar de filtro) lo hacen escalonadas, sin pasar de medio segundo de espera */}
       <span className={mini ? "im revelada" : "im"} style={{ backgroundImage: mini ? `url(${mini})` : undefined,
@@ -97,7 +103,7 @@ function Grande({ h, pos, total, cerrar, mover }:
     return () => window.removeEventListener("keydown", k);
   }, [cerrar, mover]);
   const mejorable = !!h.salida && (h.clase === "foto" || h.clase === "video");
-  return (
+  return createPortal(   // al nivel de la ventana, no encerrada en el panel de vidrio
     <div className="grande-fondo" onClick={cerrar}>
       <div className="grande" role="dialog" aria-modal="true" aria-label={nombre(h)} onClick={(e) => e.stopPropagation()}>
         <div className="grande-imagen">
@@ -118,12 +124,13 @@ function Grande({ h, pos, total, cerrar, mover }:
               <Icono n="abrir" t={15} /> Abrir</button>}
             {h.salida && <button className="boton" onClick={async () => (await api()).mostrar_en_carpeta(h.salida!)}>
               Mostrar en la carpeta</button>}
+            {h.salida && h.estado !== "OK" && <button className="boton" onClick={() => { cerrar(); mandarAReparar([h.salida!]); }}>
+              <Icono n="reparar" t={15} /> Intentar repararla…</button>}
             {mejorable && <button className="boton" onClick={() => { cerrar(); mandarAMejorar([h.salida!]); }}>
               <Icono n="mejorar" t={15} /> Mejorar…</button>}
             <button className="boton" onClick={cerrar}>Cerrar</button>
           </div>
         </div>
       </div>
-    </div>
-  );
+    </div>, document.body);
 }

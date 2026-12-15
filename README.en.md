@@ -54,7 +54,7 @@ The six sections are chosen in the bar on the left. In each one: what you are wo
 the center, the settings on the right (with the main button at the bottom), and the progress in
 the bottom strip. Files and folders can be dragged in from Explorer.
 
-**Recuperar tarjeta (Recover card).** You choose the card (or an `.img` copy) and a folder on your
+**Rescatar fotos (Rescue photos).** You choose the card (or an `.img` copy) and a folder on your
 computer. It first copies the whole card to an `imagen_disco.img` file and then searches for the
 photos and videos inside that copy, guided by their content, even if the card's index is wrecked.
 You need at least the card's size free (twice that is better). The disk where Windows lives is
@@ -134,11 +134,11 @@ noisy in an editor such as DaVinci, typical of old cameras' 8-bit sound. If you 
 noise, evens out the volume or converts to 48 kHz. If the video's sound is much shorter than the
 picture, it warns you: the video is damaged and should be repaired first.
 
-**Cuidar tarjeta (Card care).** For when the camera says it cannot write to the card or stops
+**Revisar tarjeta (Check card).** For when the camera says it cannot write to the card or stops
 while recording. *Revisar* (Check) only reads: it tells whether Windows sees the card as
 read-only, whether the file system was left half-written, whether its two file tables disagree,
 how many sectors could not be read when copying it and how fast it reads. Everything else writes
-to the card, so it is only allowed with the finished `.img` copy from «Recuperar» (it checks that
+to the card, so it is only allowed with the finished `.img` copy from «Rescatar fotos» (it checks that
 the copy is of that card) and after confirming:
 - *Write test*: writes the whole card (or a sample) with data that carries its own position and
   reads it back, like H2testw or F3. This exposes fake cards (they claim more than they store),
@@ -155,7 +155,7 @@ Only cards, USB sticks and external drives are listed; never the Windows disk or
 ## Rules it always follows
 
 - The card and the original files are only read; they are never modified. The one exception is
-  «Cuidar tarjeta», which writes to the card only with its finished `.img` copy and after you confirm.
+  «Revisar tarjeta», which writes to the card only with its finished `.img` copy and after you confirm.
 - It never overwrites: if the name already exists, it saves with `_1`, `_2`…
 - It does not say «Completo» without having opened and checked the result. A repaired video that
   only needed a few frames replaced comes out complete, and it says how many.

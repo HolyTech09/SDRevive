@@ -69,14 +69,14 @@ export default function Convertir({ arranque, visible, ocupada }:
           <div className="vacio"><div>
             <div className="marco-soltar"><Icono n="convertir" t={28} /></div>
             <h3>{arranque.administrador ? "Agrega fotos o videos" : "Arrastra aquí fotos o videos"}</h3>
-            <p>Por ejemplo, fotos HEIC del iPhone a JPG, o videos AVI viejos a MP4. Se decide si es foto o video por el contenido, no por el nombre.</p>
+            <p>Por ejemplo, fotos HEIC del iPhone a JPG, o videos AVI viejos a MP4.</p>
             <button className="boton" onClick={async () => agregar(await (await api()).elegir_archivos("todo"))}>
               <Icono n="mas" t={16} /> Agregar archivos…</button>
           </div></div>
         )}
       </div>
       <aside className="inspector">
-        <div className="cuerpo">
+        <fieldset className="cuerpo" disabled={activo}>
           <Grupo titulo="Archivos">
             <button className="boton" onClick={async () => agregar(await (await api()).elegir_archivos("todo"))} disabled={activo}>
               <Icono n="mas" t={15} /> Agregar archivos…</button>
@@ -91,10 +91,11 @@ export default function Convertir({ arranque, visible, ocupada }:
           <Grupo titulo="Guardar en">
             <SelectorCarpeta ruta={salida} cambiar={setSalida} vacio="Carpeta para los convertidos" />
           </Grupo>
-        </div>
+        </fieldset>
         <div className="pie">
           <div className="aviso"><Icono n="escudo" t={14} />Los originales solo se leen. Nada se sobrescribe.</div>
-          <button className="boton principal" disabled={!filas.length || activo || encadenando} onClick={lanzar}>
+          {!salida && <div className="aviso"><Icono n="info" t={14} />Elige dónde guardar los archivos convertidos para poder empezar.</div>}
+          <button className="boton principal" disabled={!filas.length || activo || encadenando || !salida} onClick={lanzar}>
             {filas.length ? `Convertir ${filas.length} archivo${filas.length > 1 ? "s" : ""}` : "Convertir"}</button>
         </div>
       </aside>
@@ -103,7 +104,7 @@ export default function Convertir({ arranque, visible, ocupada }:
           reposo={filas.length ? `${hechos} de ${filas.length} convertidos.` : "Agrega archivos, elige el formato y pulsa «Convertir»."}
           abrirCarpeta={salida ? async () => { (await api()).abrir(salida); } : undefined} />
       </footer>
-      {aviso && <Dialogo titulo="Atención" texto={aviso} cerrar={() => setAviso(null)} />}
+      {aviso && <Dialogo titulo="Falta un paso" texto={aviso} cerrar={() => setAviso(null)} />}
     </div>
   );
 }

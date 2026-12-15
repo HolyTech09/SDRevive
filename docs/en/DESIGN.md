@@ -257,14 +257,25 @@ progress strip below. **Dark theme** (button on the rail; saved in the `tema` se
 setting, it follows Windows): the same table with the light off. «Parcial» (Partial) is amber and
 «Completo» (Complete) green, in pills. Segoe UI Variable; Cascadia Mono only for paths, sizes and
 technical data. The Windows title bar and the window background follow the theme
-(`app.barra_titulo`, `Api.tema_ventana`). **Light and motion**: behind everything, three very blurred
-patches of light drift slowly (`.aurora`), and the cards and the rail are translucent glass
-(`backdrop-filter`), so that light shows through them. Sections come in coming into focus, the header
-figures roll in when they change, the rail icon bounces when chosen, the logo's spark glints now and
-then, sparks jump from the bar when a job finishes, and the new theme opens in a circle from its button
-(View Transitions). **Animations** (✦ button on the rail; setting `movimiento`): with no setting they
-follow Windows (if they are off there, only a short fade is left); the button turns them on or off by
-hand.
+(`app.barra_titulo`, `Api.tema_ventana`). **Light and motion**: behind everything there are three very blurred, still patches of light
+(`.aurora`); the cards and the rail are barely translucent glass (90 % opaque, `backdrop-filter`). Nothing
+moves on its own or bounces (what moves on its own makes people dizzy): sections come in with a short
+fade, rescued photos appear in 0.45 s, the logo's spark glints only on hover, sparks jump from the bar
+when a job finishes, and the new theme opens in a circle from its button (View Transitions). **Settings**
+(rail button): theme, **animations** (setting `movimiento`; with no setting they follow Windows; when off,
+a short fade is left, but waiting indicators keep spinning so the app does not look frozen) and **large
+text** (setting `letra`; the window also accepts Ctrl + wheel). Base text of 14.5 px and nothing below
+12.5 px. **For non-technical people** (UX audit): «Rescatar fotos» (Rescue photos) says what is missing
+right above the button, lists only cards (the computer's disks under «Mostrar otros discos»; the Windows
+one disabled), opens photos with one click and names the states the same everywhere («Completo»,
+«A medias», «No se pudo»: complete, partial, failed), with «Intentar repararla…» (try to repair it) on the
+partial ones. While a job runs its settings are locked, and closing the window asks before stopping it
+(`app.al_cerrar`). When a job ends or fails, the progress strip shows the full text, with «Intentar de
+nuevo» (try again). «Revisar tarjeta» (Check card) sets apart in red what erases everything, proposes on
+its own the copy the rescue left (`Api.copia_sugerida`) and confirms with explicit buttons («Sí, borrar
+todo en …»: yes, erase everything on …). The sample interface (`api.ts`, fake data) only exists while
+developing in the browser: the built app waits for the window as long as needed and never shows sample
+photos as real.
 
 - **Mejorar** (Enhance): before/after viewer with a draggable wipe curtain (double click = 100 %), timeline
   with thumbnails to choose the frame, and the preview at the final size with the chosen method

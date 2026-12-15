@@ -57,6 +57,12 @@ export default function Reparar({ arranque, visible, ocupada }:
     if (r.ok && r.trabajo) { revision.current = r.trabajo; setRevisando(true); }
   }, []);
   const encima = useSoltar(!arranque.administrador && visible && !activo, agregar);
+  // archivos que llegan desde la galería de «Rescatar fotos» («Intentar repararla…»)
+  useEffect(() => {
+    const recibir = (e: Event) => agregar((e as CustomEvent<string[]>).detail);
+    window.addEventListener("recuperador:reparar", recibir);
+    return () => window.removeEventListener("recuperador:reparar", recibir);
+  }, [agregar]);
 
   const lanzar = async () => {
     if (!salida) { setAviso("Elige primero la carpeta donde guardar los archivos reparados."); return; }
@@ -89,7 +95,7 @@ export default function Reparar({ arranque, visible, ocupada }:
         )}
       </div>
       <aside className="inspector">
-        <div className="cuerpo">
+        <fieldset className="cuerpo" disabled={activo}>
           <Grupo titulo="Archivos">
             <button className="boton" onClick={async () => agregar(await (await api()).elegir_archivos("todo"))} disabled={activo}>
               <Icono n="mas" t={15} /> Agregar archivos…</button>
@@ -112,10 +118,11 @@ export default function Reparar({ arranque, visible, ocupada }:
           <Grupo titulo="Guardar en">
             <SelectorCarpeta ruta={salida} cambiar={setSalida} vacio="Carpeta para los reparados" />
           </Grupo>
-        </div>
+        </fieldset>
         <div className="pie">
           <div className="aviso"><Icono n="escudo" t={14} />Los originales solo se leen. Nada se sobrescribe.</div>
-          <button className="boton principal" disabled={!filas.length || activo} onClick={lanzar}>
+          {!salida && <div className="aviso"><Icono n="info" t={14} />Elige dónde guardar los archivos reparados para poder empezar.</div>}
+          <button className="boton principal" disabled={!filas.length || activo || !salida} onClick={lanzar}>
             {filas.length ? `Reparar ${filas.length} archivo${filas.length > 1 ? "s" : ""}` : "Reparar"}</button>
         </div>
       </aside>
@@ -123,7 +130,7 @@ export default function Reparar({ arranque, visible, ocupada }:
         <TiraAvance t={trabajo} cancelar={cancelar} reposo="Agrega archivos, revisa lo que tienen y pulsa «Reparar»."
           abrirCarpeta={salida ? async () => { (await api()).abrir(salida); } : undefined} />
       </footer>
-      {aviso && <Dialogo titulo="Atención" texto={aviso} cerrar={() => setAviso(null)} />}
+      {aviso && <Dialogo titulo="Falta un paso" texto={aviso} cerrar={() => setAviso(null)} />}
     </div>
   );
 }

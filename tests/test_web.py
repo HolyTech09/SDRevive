@@ -402,3 +402,53 @@ def test_mejorar_fotos_y_su_vista_previa(tmp_path):
     assert api.esperar_fin(r["trabajo"])["tipo"] == "fin"
     res = next(e["resultado"] for e in api.eventos if e["tipo"] == "resultado")
     assert res["estado"] == OK and Path(res["salida"]).name == "vieja_mejorada.jpg"
+
+
+def test_la_app_compilada_no_trae_datos_de_ejemplo():
+    """La interfaz de ejemplo (tarjeta y fotos falsas) es solo para desarrollar en el navegador:
+    si la ventana tardaba en conectar, la app real mostraba fotos «Completo» que no existen."""
+    assets = RAIZ / "recuperador" / "web" / "estatico" / "assets"
+    js = "".join(p.read_text(encoding="utf-8") for p in assets.glob("*.js"))
+    assert js, "compila con: npm --prefix interfaz run build"
+    for marca in ("nikon_original", "REC_0000", "Tarjeta SD (E:)"):
+        assert marca not in js, f"la app compilada trae datos de ejemplo: {marca}"
+
+
+def test_cerrar_con_un_trabajo_en_curso_pregunta_primero():
+    """Un clic en la X no corta un rescate de horas ni un formateo: la interfaz pregunta y, si la
+    persona confirma, se cancela y se cierra."""
+    from recuperador.web import app
+    api = _Api()
+    assert app.al_cerrar(api) is True                     # sin trabajo: se cierra como siempre
+    ctx = puente.ContextoWeb("recuperar-1", api._avisar)
+    ctx.principal, ctx.vivo = True, True
+    api._trabajos["recuperar-1"] = ctx
+    assert app.al_cerrar(api) is False                    # con trabajo: no se cierra...
+    assert {"trabajo": "", "tipo": "cerrar"} in api.eventos   # ...y la interfaz pregunta
+    assert not ctx.cancel.cancelado
+    destruida = []
+    api._ventana = type("V", (), {"destroy": lambda self: destruida.append(1)})()
+    assert api.cerrar_ventana() is True                   # la persona confirma
+    assert ctx.cancel.cancelado
+    assert app.al_cerrar(api) is True
+    import time as _t
+    for _ in range(50):
+        if destruida:
+            break
+        _t.sleep(0.02)
+    assert destruida
+
+
+def test_propone_la_copia_que_dejo_rescatar(tmp_path):
+    """«Revisar tarjeta» no pide buscar a mano la copia: propone la que dejó el rescate."""
+    api = puente.Api()
+    assert api.copia_sugerida(str(tmp_path)) is None
+    assert api.copia_sugerida("") is None
+    assert api.copia_sugerida(str(tmp_path / "no_existe")) is None
+    vieja = tmp_path / "imagen_disco.img"
+    nueva = tmp_path / "imagen_disco_2.img"
+    vieja.write_bytes(b"x")
+    nueva.write_bytes(b"y")
+    os.utime(vieja, (1_000_000, 1_000_000))
+    (tmp_path / "otra.img").write_bytes(b"z")
+    assert api.copia_sugerida(str(tmp_path)) == str(nueva)

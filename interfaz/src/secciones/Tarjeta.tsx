@@ -5,19 +5,22 @@ import { Cabecera, Dialogo, Grupo, Icono, Opciones, Segmentado, TiraAvance, useT
 type Accion = "diagnosticar" | "probar" | "corregir" | "solo_lectura" | "formatear";
 type Informe = Record<string, unknown> & { accion: Accion };
 
+// primero lo que no borra; lo que borra todo va aparte, en rojo
 const ACCIONES: Opcion<Accion>[] = [
   { valor: "diagnosticar", titulo: "Revisar", detalle: "Solo lee. Dice qué le pasa.", dato: "no borra" },
-  { valor: "probar", titulo: "Prueba de escritura", detalle: "Ve si es falsa, si ya no graba o si es lenta para video. Al final la formatea.", dato: "borra todo" },
-  { valor: "corregir", titulo: "Corregir errores", detalle: "Arregla el índice sin formatear.", dato: "escribe" },
-  { valor: "solo_lectura", titulo: "Quitar solo lectura", detalle: "Cuando no deja grabar ni borrar.", dato: "escribe" },
-  { valor: "formatear", titulo: "Formatear bien", detalle: "Como sale de fábrica.", dato: "borra todo" },
+  { valor: "corregir", titulo: "Corregir errores", detalle: "Arregla el índice sin formatear.", dato: "escribe", tono: "aviso" },
+  { valor: "solo_lectura", titulo: "Quitar solo lectura", detalle: "Cuando no deja grabar ni borrar.", dato: "escribe", tono: "aviso" },
+  { valor: "probar", titulo: "Prueba de escritura", detalle: "Ve si es falsa, si ya no graba o si es lenta para video. Al final la formatea.", dato: "borra todo", tono: "mal" },
+  { valor: "formatear", titulo: "Formatear bien", detalle: "Como sale de fábrica.", dato: "borra todo", tono: "mal" },
 ];
+const BORRAN = new Set<Accion>(["probar", "formatear"]);
 
+const VER_COPIA = " Para ver tus fotos después, abre esa copia en «Rescatar fotos».";
 const CONFIRMAR: Record<Exclude<Accion, "diagnosticar">, string> = {
-  probar: "La prueba BORRA TODO lo que hay en la tarjeta y la deja formateada. Lo que tenía queda en la copia elegida.",
-  corregir: "Se corrigen los errores del sistema de archivos escribiendo en la tarjeta. Lo que tenía queda en la copia elegida.",
-  solo_lectura: "Se quita el bloqueo de solo lectura de Windows. Lo que tenía queda en la copia elegida.",
-  formatear: "El formato BORRA TODO lo que hay en la tarjeta. Lo que tenía queda en la copia elegida.",
+  probar: "La prueba BORRA TODO lo que hay en la tarjeta y la deja formateada. Lo que tenía queda en la copia elegida." + VER_COPIA,
+  corregir: "Se corrigen los errores del índice escribiendo en la tarjeta. Lo que tenía queda en la copia elegida." + VER_COPIA,
+  solo_lectura: "Se quita el bloqueo de solo lectura de Windows. Lo que tenía queda en la copia elegida." + VER_COPIA,
+  formatear: "El formato BORRA TODO lo que hay en la tarjeta. Lo que tenía queda en la copia elegida." + VER_COPIA,
 };
 
 const gb = (b: number) => `${(b / 1000 ** 3).toFixed(1)} GB`;
@@ -25,7 +28,7 @@ const ESTADO: Record<string, [string, string]> = {
   sana: ["Sana", "ok"], lenta: ["Lenta para video", "aviso"], falsa: ["Falsa", "mal"], "dañada": ["Dañada", "mal"],
 };
 
-export default function Tarjeta({ visible, ocupada }:
+export default function Tarjeta({ arranque, visible, ocupada }:
   { arranque: Arranque; visible: boolean; ocupada: (b: boolean) => void }) {
   const [discos, setDiscos] = useState<Disco[] | null>(null);
   const [disco, setDisco] = useState<Disco | null>(null);
@@ -48,6 +51,11 @@ export default function Tarjeta({ visible, ocupada }:
     setDisco((o) => d.find((x) => x.numero === o?.numero && x.tam === o?.tam) ?? d[0] ?? null);
   }, []);
   useEffect(() => { if (visible && discos === null) buscar(); }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  // la copia que dejó «Rescatar fotos» se propone sola (se comprueba antes de escribir que sea de esta tarjeta)
+  useEffect(() => {
+    const carpeta = String(arranque.ajustes["recuperar/salida"] ?? "");
+    if (visible && !copia && carpeta) api().then((a) => a.copia_sugerida(carpeta)).then((r) => r && setCopia(r));
+  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const escribe = accion !== "diagnosticar";
   const listo = !!disco && !activo && (!escribe || !!copia);
@@ -61,19 +69,19 @@ export default function Tarjeta({ visible, ocupada }:
 
   return (
     <div className="seccion">
-      <Cabecera s="tarjeta" titulo="Cuidar tarjeta" sub="Revisa por qué falla una tarjeta o memoria y déjala lista para volver a usarla" />
+      <Cabecera s="tarjeta" titulo="Revisar tarjeta" sub="Revisa por qué falla una tarjeta o memoria y déjala lista para volver a usarla" />
       <div className="trabajo-area">
         {informe ? <VerInforme i={informe} /> : (
           <div className={activo ? "vacio buscando" : "vacio"}><div>
             <div className="marco-soltar"><Icono n="tarjeta" t={28} /></div>
             <h3>{activo ? "Trabajando con la tarjeta…" : "¿La cámara dice que no puede grabar en la tarjeta?"}</h3>
             <p>{activo ? "No la desconectes hasta que termine."
-              : "Primero rescata lo que tenga en «Recuperar tarjeta»: esa copia es la que se pide aquí antes de escribir en ella. «Revisar» solo lee y se puede usar siempre."}</p>
+              : "Primero rescata lo que tenga en «Rescatar fotos»: esa copia es la que se pide aquí antes de escribir en ella. «Revisar» solo lee y se puede usar siempre."}</p>
           </div></div>
         )}
       </div>
       <aside className="inspector">
-        <div className="cuerpo">
+        <fieldset className="cuerpo" disabled={activo}>
           <Grupo titulo="Tarjeta o memoria">
             <div className="origen" role="radiogroup" aria-label="Tarjeta o memoria">
               {discos === null && <span className="aviso"><span className="giro" />Buscando…</span>}
@@ -90,25 +98,29 @@ export default function Tarjeta({ visible, ocupada }:
               <Icono n="actualizar" t={14} /> Volver a buscar</button>
           </Grupo>
           <Grupo titulo="Qué hacer">
-            <Opciones etiqueta="Qué hacer" valor={accion} cambiar={setAccion} opciones={ACCIONES} />
+            <Opciones etiqueta="Qué hacer" valor={accion} cambiar={setAccion} opciones={ACCIONES.filter((a) => !BORRAN.has(a.valor))} />
+            <span className="etiqueta-campo peligro"><Icono n="aviso" t={13} /> Estas borran todo lo de la tarjeta:</span>
+            <Opciones etiqueta="Opciones que borran todo" valor={accion} cambiar={setAccion} opciones={ACCIONES.filter((a) => BORRAN.has(a.valor))} />
             {accion === "probar" && (
               <Segmentado etiqueta="Qué tanto probar" valor={completa} cambiar={setCompleta}
                 opciones={[["si", "Completa"], ["no", "Rápida (muestra)"]]} />
             )}
           </Grupo>
-          <Grupo titulo="Copia de esta tarjeta" nota={escribe ? "Se comprueba que la copia esté terminada y sea de esta tarjeta antes de escribir en ella." : "Opcional al revisar: aporta los sectores que no se pudieron leer."}>
-            <div className="carpeta">
-              {copia ? <span title={copia}>{copia.split(/[\\/]/).pop()}</span> : <span className="vacia">La copia .img de «Recuperar»</span>}
-              <button aria-label="Elegir la copia" onClick={async () => {
+          <Grupo titulo="Copia de esta tarjeta" nota={escribe ? "Se comprueba que la copia esté terminada y sea de esta tarjeta antes de escribir en ella." : "Opcional al revisar: dice qué partes no se pudieron leer."}>
+            <button className="carpeta" title={copia || undefined} aria-label={copia ? `Copia: ${copia}. Pulsa para cambiarla` : "Elegir la copia de la tarjeta"}
+              onClick={async () => {
                 const r = await (await api()).elegir_archivos("imagen_disco", false);
                 if (r[0]) setCopia(r[0]);
-              }}><Icono n="archivo" t={16} /></button>
-            </div>
+              }}>
+              {copia ? <span>{copia.split(/[\\/]/).pop()}</span> : <span className="vacia">La copia que hizo «Rescatar fotos» (imagen_disco.img)</span>}
+              <span className="ico"><Icono n="archivo" t={16} /></span>
+            </button>
           </Grupo>
-        </div>
+        </fieldset>
         <div className="pie">
+          {escribe && !copia && <div className="aviso"><Icono n="info" t={14} />Para escribir en la tarjeta, primero elige su copia.</div>}
           {escribe
-            ? <div className="aviso mal"><Icono n="aviso" t={14} />Esto escribe en la tarjeta. Solo con la copia hecha.</div>
+            ? <div className="aviso mal"><Icono n="aviso" t={14} />{BORRAN.has(accion) ? "Esto borra todo lo de la tarjeta." : "Esto escribe en la tarjeta."} Solo con la copia hecha.</div>
             : <div className="aviso"><Icono n="escudo" t={14} />Revisar solo lee: no cambia nada.</div>}
           <button className={`boton principal${escribe ? " peligro" : ""}`} disabled={!listo}
             onClick={() => (escribe ? setConfirmar(true) : lanzar())}>
@@ -117,13 +129,14 @@ export default function Tarjeta({ visible, ocupada }:
       </aside>
       <footer className="franja">
         <TiraAvance t={trabajo} cancelar={cancelar} reposo={error || (escribe && !copia
-          ? "Elige la copia .img de esta tarjeta para poder escribir en ella."
+          ? "Elige la copia de esta tarjeta para poder escribir en ella."
           : "Elige la tarjeta y qué hacer.")} />
       </footer>
       {confirmar && escribe && disco && (
         <Dialogo titulo={`¿${ACCIONES.find((a) => a.valor === accion)!.titulo} en ${disco.nombre} (${disco.tam_legible})?`}
-          texto={CONFIRMAR[accion]} cerrar={() => setConfirmar(false)}
-          acciones={<button className="boton principal peligro" onClick={lanzar}>Sí, adelante</button>} />
+          texto={CONFIRMAR[accion]} cerrar={() => setConfirmar(false)} cerrarTexto="No, cancelar"
+          acciones={<button className="boton principal peligro" onClick={lanzar}>
+            {BORRAN.has(accion) ? `Sí, borrar todo en ${disco.nombre}` : "Sí, escribir en la tarjeta"}</button>} />
       )}
     </div>
   );
@@ -134,16 +147,18 @@ function VerInforme({ i }: { i: Informe }) {
     const fs = (i.sistema_archivos ?? {}) as { tipo?: string | null; sucio?: boolean; fats_distintas?: number };
     const filas: [string, string, boolean][] = [
       ["Solo lectura", i.solo_lectura ? "Sí" : "No", !!i.solo_lectura],
-      ["Sistema de archivos", fs.tipo ?? "No se reconoce", !fs.tipo],
+      ["Formato", fs.tipo ?? "No se reconoce", !fs.tipo],
       ["Quedó a medio escribir", fs.sucio ? "Sí" : "No", !!fs.sucio],
-      ["Tablas de archivos distintas", fs.fats_distintas ? `${fs.fats_distintas} sectores` : "No", !!fs.fats_distintas],
-      ["Lectura", i.lectura_mb_s != null ? `${i.lectura_mb_s} MB/s` : "Falla", i.lectura_mb_s == null],
-      ["Sectores ilegibles al copiarla", i.bytes_ilegibles == null ? "Sin copia" : String(Number(i.bytes_ilegibles) / 512), !!i.bytes_ilegibles],
+      ["Índice de la tarjeta", fs.fats_distintas ? "Dañado" : "Bien", !!fs.fats_distintas],
+      ["Velocidad de lectura", i.lectura_mb_s != null ? `${i.lectura_mb_s} MB/s` : "Falla", i.lectura_mb_s == null],
+      ["Partes que no se pudieron leer", i.bytes_ilegibles == null ? "Sin copia"
+        : Number(i.bytes_ilegibles) ? `${(Number(i.bytes_ilegibles) / 1024 ** 2).toFixed(1)} MB` : "Ninguna", !!i.bytes_ilegibles],
     ];
     return (
       <div className="informe">
         <h2>Revisión (solo lectura)</h2>
-        <dl>{filas.map(([k, v, mal]) => <div key={k} className={mal ? "mal" : ""}><dt>{k}</dt><dd className="mono">{v}</dd></div>)}</dl>
+        <dl>{filas.map(([k, v, mal]) => <div key={k} className={mal ? "mal" : ""}><dt>{k}</dt>
+          <dd className="mono">{mal && <><Icono n="aviso" t={14} /><span className="solo-lector">problema: </span></>}{v}</dd></div>)}</dl>
         <ul>{(i.consejos as string[]).map((c, k) => <li key={k}>{c}</li>)}</ul>
       </div>
     );

@@ -54,7 +54,7 @@ Las seis secciones se eligen en la barra de la izquierda. En cada una: lo que tr
 al centro, los ajustes a la derecha (con el botón principal abajo) y el avance en la franja
 inferior. Se pueden arrastrar archivos y carpetas desde el Explorador.
 
-**Recuperar tarjeta.** Eliges la tarjeta (o una copia `.img`) y una carpeta de tu
+**Rescatar fotos.** Eliges la tarjeta (o una copia `.img`) y una carpeta de tu
 computadora. Primero copia la tarjeta entera a un archivo `imagen_disco.img` y después
 busca las fotos y videos dentro de esa copia guiándose por su contenido, aunque el
 índice de la tarjeta esté destrozado. Necesitas libre al menos el tamaño de la tarjeta
@@ -130,11 +130,11 @@ DaVinci se oye con mucho ruido, algo típico del sonido de 8 bits de las cámara
 quita el ruido, empareja el volumen o lo pasa a 48 kHz. Si el sonido del video dura mucho menos que
 la imagen, avisa: el video está dañado y conviene repararlo primero.
 
-**Cuidar tarjeta.** Para cuando la cámara dice que no puede grabar en la tarjeta o se corta
+**Revisar tarjeta.** Para cuando la cámara dice que no puede grabar en la tarjeta o se corta
 al grabar. *Revisar* solo lee: dice si Windows la ve en solo lectura, si el sistema de archivos
 quedó a medio escribir, si sus dos tablas de archivos no coinciden, cuántos sectores no se
 pudieron leer al copiarla y a qué velocidad lee. Lo demás escribe en la tarjeta, así que solo se
-puede hacer con la copia `.img` de «Recuperar» ya terminada (se comprueba que sea de esa tarjeta)
+puede hacer con la copia `.img` de «Rescatar fotos» ya terminada (se comprueba que sea de esa tarjeta)
 y después de confirmar:
 - *Prueba de escritura*: escribe toda la tarjeta (o una muestra) con datos que llevan dentro su
   posición y los vuelve a leer, como H2testw o F3. Así se ven las tarjetas falsas (dicen medir más
@@ -151,7 +151,7 @@ Solo aparecen tarjetas, memorias USB y discos externos; nunca el disco de Window
 ## Reglas que cumple siempre
 
 - La tarjeta y los archivos originales solo se leen; nunca se modifican. La única excepción es
-  «Cuidar tarjeta», que escribe en la tarjeta solo con su copia `.img` terminada y si tú lo confirmas.
+  «Revisar tarjeta», que escribe en la tarjeta solo con su copia `.img` terminada y si tú lo confirmas.
 - Nunca sobrescribe: si el nombre ya existe, guarda con `_1`, `_2`…
 - No dice «Completo» sin haber abierto y comprobado el resultado. Un video reparado al que
   solo hubo que cambiarle unos pocos cuadros sale completo, y se dice cuántos fueron.

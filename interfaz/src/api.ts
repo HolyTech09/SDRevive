@@ -46,7 +46,9 @@ export type Evento =
   | { trabajo: string; tipo: "fin"; resumen: string; notas: string[]; segundos: number; valor: unknown }
   | { trabajo: string; tipo: "cancelado"; resumen: string; notas: string[] }
   | { trabajo: string; tipo: "fallo"; mensaje: string; detalle: string; resumen: string; notas: string[] }
-  | { trabajo: ""; tipo: "soltar"; rutas: string[] };
+  | { trabajo: ""; tipo: "soltar"; rutas: string[] }
+  /** se pulsó la X con un trabajo en curso: la interfaz pregunta antes de cerrar */
+  | { trabajo: ""; tipo: "cerrar" };
 
 export interface Api {
   arranque(): Promise<Arranque>;
@@ -65,6 +67,10 @@ export interface Api {
   vista_previa(ruta: string, opciones: OpcionesMejora, segundo?: number | null): Promise<Vista>;
   empezar(clase: string, datos: Record<string, unknown>): Promise<{ ok: boolean; trabajo?: string; mensaje?: string }>;
   cancelar(trabajo?: string): Promise<boolean>;
+  /** la persona confirmó cerrar con un trabajo en curso: se cancela y se cierra la ventana */
+  cerrar_ventana(): Promise<boolean>;
+  /** la copia de la tarjeta (imagen_disco*.img) que dejó «Rescatar fotos» en esa carpeta, si hay */
+  copia_sugerida(carpeta: string): Promise<string | null>;
 }
 
 declare global {
@@ -82,14 +88,15 @@ export function escuchar(f: (e: Evento) => void): () => void {
 }
 
 let lista: Promise<Api> | null = null;
-/** La API real cuando pywebview está listo; la simulada si la página no corre en la app. */
+/** La API real cuando pywebview está listo. La simulada existe solo al desarrollar en el navegador
+ * (`npm run dev`): la app compilada espera a pywebview el tiempo que haga falta y nunca enseña datos
+ * de ejemplo como si fueran de verdad. */
 export function api(): Promise<Api> {
   if (!lista) {
     lista = new Promise((ok) => {
       if (window.pywebview?.api) return ok(window.pywebview.api);
-      let resuelto = false;
-      window.addEventListener("pywebviewready", () => { resuelto = true; ok(window.pywebview!.api); });
-      setTimeout(() => { if (!resuelto) ok(simulada()); }, 600);
+      window.addEventListener("pywebviewready", () => ok(window.pywebview!.api), { once: true });
+      if (import.meta.env.DEV) setTimeout(() => { if (!window.pywebview?.api) ok(simulada()); }, 600);
     });
   }
   return lista;
@@ -122,6 +129,8 @@ function simulada(): Api {
     async espacio_libre() { return 482 * 1024 ** 3; },
     async abrir() { return true; },
     async mostrar_en_carpeta() { return true; },
+    async cerrar_ventana() { return true; },
+    async copia_sugerida(carpeta) { return carpeta ? `${carpeta}\\imagen_disco.img` : null; },
     async discos() {
       await espera(300);
       return [{ numero: 2, nombre: "Tarjeta SD (E:)", tam: 3_904_000_000, tam_legible: "3.90 GB", letras: ["E:"], removible: true, sistema: false }];

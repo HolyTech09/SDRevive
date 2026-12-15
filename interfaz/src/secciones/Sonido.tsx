@@ -76,13 +76,13 @@ export default function Sonido({ arranque, visible, ocupada }:
           <div className="vacio"><div>
             <div className="marco-soltar"><Icono n="onda" t={28} /></div>
             <h3>{arranque.administrador ? "Agrega videos o sonidos" : "Arrastra aquí videos o sonidos"}</h3>
-            <p>Por ejemplo, para llevar a DaVinci el sonido de una cámara vieja: si en VLC se oye bien y en el editor con mucho ruido, suele ser el formato de 8 bits de la cámara.</p>
+            <p>Saca el sonido de un video para guardarlo aparte, o arregla el sonido de un video para editarlo.</p>
             <button className="boton" onClick={elegir}><Icono n="mas" t={16} /> Agregar archivos…</button>
           </div></div>
         )}
       </div>
       <aside className="inspector">
-        <div className="cuerpo">
+        <fieldset className="cuerpo" disabled={activo}>
           <Grupo titulo="Archivos">
             <button className="boton" onClick={elegir} disabled={activo}><Icono n="mas" t={15} /> Agregar archivos…</button>
             {filas.length > 0 && !activo && <button className="boton chico" style={{ justifySelf: "start" }} onClick={() => setFilas([])}>Vaciar la lista</button>}
@@ -108,10 +108,11 @@ export default function Sonido({ arranque, visible, ocupada }:
           <Grupo titulo="Guardar en">
             <SelectorCarpeta ruta={salida} cambiar={setSalida} vacio="Carpeta para el sonido" />
           </Grupo>
-        </div>
+        </fieldset>
         <div className="pie">
           <div className="aviso"><Icono n="escudo" t={14} />Los originales solo se leen. Nada se sobrescribe.</div>
-          <button className="boton principal" disabled={!filas.length || activo} onClick={lanzar}>
+          {!salida && <div className="aviso"><Icono n="info" t={14} />Elige dónde guardar el sonido para poder empezar.</div>}
+          <button className="boton principal" disabled={!filas.length || activo || !salida} onClick={lanzar}>
             {usables.length ? `${modo === "video" ? "Arreglar" : "Sacar"} ${usables.length} archivo${usables.length > 1 ? "s" : ""}` : modo === "video" ? "Arreglar" : "Sacar"}</button>
         </div>
       </aside>
@@ -120,7 +121,7 @@ export default function Sonido({ arranque, visible, ocupada }:
           reposo={filas.length ? `${hechos} de ${usables.length} listos.` : "Agrega archivos, elige qué hacer y pulsa «Sacar»."}
           abrirCarpeta={salida ? async () => { (await api()).abrir(salida); } : undefined} />
       </footer>
-      {aviso && <Dialogo titulo="Atención" texto={aviso} cerrar={() => setAviso(null)} />}
+      {aviso && <Dialogo titulo="Falta un paso" texto={aviso} cerrar={() => setAviso(null)} />}
     </div>
   );
 }

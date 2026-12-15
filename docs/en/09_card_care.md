@@ -16,7 +16,7 @@ have very different causes, and each one calls for something else:
 | Fake card: claims more than it stores | what is written past its real size is lost or overwrites the start | use it only at its real size |
 | Card too slow for video | the camera stops recording even though the card is healthy | a faster one |
 
-Before this section, the application only rescued the contents. The «Cuidar tarjeta» (Card care)
+Before this section, the application only rescued the contents. The «Revisar tarjeta» (Card care)
 section (`recuperador/core/salud_tarjeta.py`) tells these causes apart and, when there is a fix,
 applies it.
 
@@ -27,7 +27,7 @@ It is the only part that writes to a card. Three locks, all in the engine and no
 1. **Removable disks only** (`comprobar_apta`): never the Windows disk or an internal one. The job
    asks Windows again for the disk by its number and size (`trabajos.trabajo_tarjeta`): what the
    UI sends is not enough.
-2. **A complete copy before writing** (`exigir_copia`): the `.img` copy from «Recuperar» must
+2. **A complete copy before writing** (`exigir_copia`): the `.img` copy from «Rescatar fotos» must
    exist, be the same size, have a finished map, and sectors spread over the whole copy (at least
    one with content) must match the card (`copia_completa`). After one of its own operations the
    card no longer matches the copy; to be able to go on (test, then format) a seal with the hash

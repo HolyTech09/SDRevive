@@ -144,6 +144,7 @@ class Api:
         self._trabajos: dict[str, ContextoWeb] = {}
         self._cuenta = 0
         self._cerrojo = threading.Lock()
+        self._cerrar_ya = False         # la persona confirmó cerrar aunque hubiera un trabajo
 
     # ------------------------------------------------------------ interno (no expuesto)
     def _poner_ventana(self, ventana) -> None:
@@ -214,6 +215,17 @@ class Api:
             salida.append({"ruta": str(ruta), "nombre": ruta.name, "tam": tam,
                            "tam_legible": utiles.tam_legible(tam), "clase": utiles.clase_de_ruta(ruta)})
         return salida
+
+    def copia_sugerida(self, carpeta: str) -> Optional[str]:
+        """La copia de la tarjeta que dejó «Rescatar fotos» en esa carpeta (la más reciente), para
+        no pedirle a la persona que la busque. Solo mira nombres: «Revisar tarjeta» comprueba después
+        que sea una copia terminada de esa misma tarjeta antes de escribir nada."""
+        try:
+            d = Path(carpeta)
+            copias = [p for p in d.glob("imagen_disco*.img") if p.is_file()] if carpeta and d.is_dir() else []
+        except OSError:
+            return None
+        return str(max(copias, key=lambda p: p.stat().st_mtime)) if copias else None
 
     def espacio_libre(self, carpeta: str) -> int:
         return int(utiles.espacio_libre(Path(carpeta)))
@@ -371,6 +383,14 @@ class Api:
             rutas = [Path(r) for r in d.get("rutas", [])]
             return (lambda c: trabajos.trabajo_diagnosticar(c, rutas)), None
         raise ValueError(f"trabajo desconocido: {clase}")
+
+    def cerrar_ventana(self) -> bool:
+        """La persona confirmó cerrar con un trabajo en curso: se cancela y se cierra."""
+        self._cerrar_ya = True
+        self.cancelar()
+        if self._ventana is not None:
+            threading.Thread(target=self._ventana.destroy, daemon=True).start()
+        return True
 
     def cancelar(self, ident: str = "") -> bool:
         hechos = False

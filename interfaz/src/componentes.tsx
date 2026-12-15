@@ -1,4 +1,5 @@
 import { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { api, escuchar, type Estado, type Evento } from "./api";
 
 // ------------------------------------------------------------------ iconos (trazo 1.6, 18 px)
@@ -29,6 +30,7 @@ const trazos: Record<string, ReactNode> = {
   inicio: <><path d="M4 11.5 12 5l8 6.5" /><path d="M6.5 10v9.5h11V10" /><path d="M10 19.5v-5h4v5" /></>,
   sol: <><circle cx="12" cy="12" r="3.6" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></>,
   luna: <><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" /></>,
+  ajustes: <><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /></>,
   chispa: <><path d="M12 3.5 13.9 10.1 20.5 12l-6.6 1.9L12 20.5l-1.9-6.6L3.5 12l6.6-1.9z" /><path d="M19 3.5v3M17.5 5h3" /></>,
   quieto: <><path d="M12 3.5 13.9 10.1 20.5 12l-6.6 1.9L12 20.5l-1.9-6.6L3.5 12l6.6-1.9z" /><path d="M4 4l16 16" /></>,
 };
@@ -92,17 +94,32 @@ export function Segmentado<T extends string>({ valor, opciones, cambiar, etiquet
   );
 }
 
-export interface Opcion<T> { valor: T; titulo: string; detalle?: string; dato?: string; desactivada?: string }
+export interface Opcion<T> { valor: T; titulo: string; detalle?: string; dato?: string; desactivada?: string;
+  /** el dato en color: «mal» para lo que borra, «aviso» para lo que escribe */
+  tono?: "mal" | "aviso" }
 export function Opciones<T extends string>({ valor, opciones, cambiar, etiqueta }:
   { valor: T; opciones: Opcion<T>[]; cambiar: (v: T) => void; etiqueta: string }) {
+  // flechas arriba/abajo para moverse entre opciones, como en cualquier grupo de opciones
+  const teclas = (e: React.KeyboardEvent) => {
+    const paso = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+    if (!paso) return;
+    e.preventDefault();
+    const libres = opciones.filter((o) => !o.desactivada);
+    const i = libres.findIndex((o) => o.valor === valor);
+    const sig = libres[(i + paso + libres.length) % libres.length];
+    if (!sig) return;
+    cambiar(sig.valor);
+    (e.currentTarget.querySelector(`[data-valor="${sig.valor}"]`) as HTMLElement | null)?.focus();
+  };
   return (
-    <div className="opciones" role="radiogroup" aria-label={etiqueta}>
+    <div className="opciones" role="radiogroup" aria-label={etiqueta} onKeyDown={teclas}>
       {opciones.map((o) => (
-        <button key={o.valor} role="radio" className="opcion" aria-checked={o.valor === valor}
+        <button key={o.valor} role="radio" className="opcion" aria-checked={o.valor === valor} data-valor={o.valor}
+          tabIndex={o.valor === valor || (!opciones.some((x) => x.valor === valor) && o === opciones.find((x) => !x.desactivada)) ? 0 : -1}
           disabled={!!o.desactivada} title={o.desactivada || undefined} onClick={() => cambiar(o.valor)}>
           <span className="bola" />
           <span><b>{o.titulo}</b>{o.detalle && <small>{o.detalle}</small>}</span>
-          {o.dato && <span className="dato">{o.dato}</span>}
+          {o.dato && <span className={`dato${o.tono ? " " + o.tono : ""}`}>{o.tono === "mal" && <Icono n="aviso" t={12} />}{o.dato}</span>}
         </button>
       ))}
     </div>
@@ -119,43 +136,60 @@ export function Interruptor({ activo, cambiar, titulo, detalle }:
   );
 }
 
-export function SelectorCarpeta({ ruta, cambiar, vacio = "Elige una carpeta" }:
-  { ruta: string; cambiar: (r: string) => void; vacio?: string }) {
+export function SelectorCarpeta({ ruta, cambiar, vacio = "Elige una carpeta", desactivado }:
+  { ruta: string; cambiar: (r: string) => void; vacio?: string; desactivado?: boolean }) {
   const elegir = async () => {
     const r = await (await api()).elegir_carpeta(ruta);
     if (r) cambiar(r);
   };
   return (
-    <div className="carpeta">
-      {ruta ? <span title={ruta}>{ruta}</span> : <span className="vacia">{vacio}</span>}
-      <button onClick={elegir} aria-label="Elegir carpeta"><Icono n="carpeta" t={16} /></button>
-    </div>
+    <button className="carpeta" onClick={elegir} disabled={desactivado} title={ruta || undefined}
+      aria-label={ruta ? `Carpeta: ${ruta}. Pulsa para cambiarla` : vacio}>
+      {ruta ? <span>{ruta}</span> : <span className="vacia">{vacio}</span>}
+      <span className="ico"><Icono n="carpeta" t={16} /></span>
+    </button>
   );
 }
 
 export function EstadoArchivo({ estado, enCurso }: { estado?: Estado; enCurso?: boolean }) {
   if (enCurso) return <span className="estado curso">En curso</span>;
   if (!estado) return <span className="estado">En espera</span>;
-  const texto = { OK: "Completo", PARCIAL: "Parcial", FALLO: "No se pudo" }[estado];
+  const texto = { OK: "Completo", PARCIAL: "A medias", FALLO: "No se pudo" }[estado];
   return <span className={`estado ${estado}`}>{texto}</span>;
 }
 
-export function Dialogo({ titulo, texto, cerrar, acciones }:
-  { titulo: string; texto: string; cerrar: () => void; acciones?: ReactNode }) {
+/** Ventana modal: el foco se queda dentro (Tab da la vuelta), Esc cierra y, al cerrar, el foco
+ * vuelve a donde estaba. El botón de cerrar es el seguro y tiene el foco al abrir. */
+export function Dialogo({ titulo, texto, cerrar, acciones, cerrarTexto = "Cerrar", children }:
+  { titulo: string; texto?: ReactNode; cerrar: () => void; acciones?: ReactNode; cerrarTexto?: string; children?: ReactNode }) {
+  const caja = useRef<HTMLDivElement>(null);
+  const ids = useRef(`dlg-${Math.random().toString(36).slice(2, 8)}`).current;
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && cerrar();
+    const antes = document.activeElement as HTMLElement | null;
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return cerrar();
+      if (e.key !== "Tab" || !caja.current) return;
+      const f = [...caja.current.querySelectorAll<HTMLElement>("button:not(:disabled), [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")];
+      if (!f.length) return;
+      const [pri, ult] = [f[0], f[f.length - 1]];
+      if (e.shiftKey && document.activeElement === pri) { e.preventDefault(); ult.focus(); }
+      else if (!e.shiftKey && document.activeElement === ult) { e.preventDefault(); pri.focus(); }
+    };
     window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
+    return () => { window.removeEventListener("keydown", k); antes?.focus?.(); };
   }, [cerrar]);
-  return (
+  // al nivel de la ventana: dentro de un panel de vidrio (backdrop-filter) o de una sección, un
+  // «position: fixed» queda encerrado en ese panel y el riel lo taparía
+  return createPortal(
     <div className="dialogo-fondo" onClick={cerrar}>
-      <div className="dialogo" role="dialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()}>
-        <h3>{titulo}</h3>
-        <p>{texto}</p>
-        <div className="botones">{acciones}<button className="boton" onClick={cerrar} autoFocus>Cerrar</button></div>
+      <div className="dialogo" role="dialog" aria-modal="true" aria-labelledby={`${ids}-t`} aria-describedby={texto ? `${ids}-d` : undefined}
+        ref={caja} onClick={(e) => e.stopPropagation()}>
+        <h3 id={`${ids}-t`}>{titulo}</h3>
+        {texto && <p id={`${ids}-d`}>{texto}</p>}
+        {children}
+        <div className="botones">{acciones}<button className="boton" onClick={cerrar} autoFocus>{cerrarTexto}</button></div>
       </div>
-    </div>
-  );
+    </div>, document.body);
 }
 
 // ------------------------------------------------------------------ utilidades
@@ -183,7 +217,7 @@ export function tamLegible(n: number): string {
 /** Recordar un ajuste en el archivo de ajustes de la app (Python). */
 export function useAjuste<T>(clave: string, inicial: T, guardados: Record<string, unknown>): [T, (v: T) => void] {
   const [v, setV] = useState<T>((guardados[clave] as T) ?? inicial);
-  const poner = (x: T) => { setV(x); api().then((a) => a.guardar_ajuste(clave, x)); };
+  const poner = (x: T) => { setV(x); guardados[clave] = x; api().then((a) => a.guardar_ajuste(clave, x)); };
   return [v, poner];
 }
 
@@ -228,23 +262,27 @@ export function restante(t: Trabajo): string {
   return `faltan unos ${tiempoLlano(falta)}`;
 }
 
-export function TiraAvance({ t, cancelar, abrirCarpeta, reposo }:
-  { t: Trabajo | null; cancelar: () => void; abrirCarpeta?: () => void; reposo: ReactNode }) {
-  if (!t) return <div className="avance"><span className="texto tenue">{reposo}</span><span /></div>;
+export function TiraAvance({ t, cancelar, abrirCarpeta, reposo, reintentar }:
+  { t: Trabajo | null; cancelar: () => void; abrirCarpeta?: () => void; reposo: ReactNode; reintentar?: () => void }) {
+  if (!t) return <div className="avance"><span className="texto tenue" aria-live="polite">{reposo}</span><span /></div>;
   const pct = Math.round(t.fraccion * 100);
   const f = t.final;
+  const texto = !f ? t.texto : f.tipo === "fin" ? (f.resumen || "Listo.") : f.tipo === "cancelado"
+    ? `Cancelado.${f.resumen ? " " + f.resumen + "." : ""}` : f.mensaje;
+  // al terminar, el texto ocupa las líneas que necesite: un error o lo que hay que hacer no se corta
   return (
-    <div className={`avance${f?.tipo === "fin" ? " terminado" : ""}`}>
-      <span className="texto">
-        {!f ? t.texto : f.tipo === "fin" ? (f.resumen || "Listo.") : f.tipo === "cancelado"
-          ? `Cancelado.${f.resumen ? " " + f.resumen + "." : ""}` : f.mensaje}
+    <div className={`avance${f ? " final" : ""}${f?.tipo === "fin" ? " terminado" : ""}${f?.tipo === "fallo" ? " fallido" : ""}`}>
+      <span className="texto" role={f?.tipo === "fallo" ? "alert" : undefined} aria-live="polite">
+        {f?.tipo === "fallo" && <Icono n="aviso" t={16} />}<span>{texto}</span>
       </span>
       <span className="cifras">
         {!f && <>{pct} % · {duracion(t.segundos)}{restante(t) && ` · ${restante(t)}`}
           <button className="boton chico peligro" style={{ marginLeft: 12 }} onClick={cancelar}>Cancelar</button></>}
+        {f && f.tipo !== "fin" && reintentar && <button className="boton chico" onClick={reintentar}>Intentar de nuevo</button>}
         {f && abrirCarpeta && <button className="boton chico" onClick={abrirCarpeta}>Abrir carpeta</button>}
       </span>
-      <div className="barra-larga"><b style={{ width: `${f?.tipo === "fin" ? 100 : pct}%` }} /></div>
+      <div className="barra-larga" role="progressbar" aria-label="Avance" aria-valuemin={0} aria-valuemax={100}
+        aria-valuenow={f?.tipo === "fin" ? 100 : pct}><b style={{ width: `${f?.tipo === "fin" ? 100 : pct}%` }} /></div>
       {f?.tipo === "fin" && <span className="chispas" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} />)}</span>}
       {f && f.notas.length > 0 && <div className="notas">{f.notas.map((n, i) => <span key={i}>{n}</span>)}</div>}
     </div>

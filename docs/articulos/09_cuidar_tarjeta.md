@@ -16,7 +16,7 @@ al minuto, puede tener detrás causas muy distintas, y cada una pide otra cosa:
 | Tarjeta falsa: dice medir más de lo que guarda | lo escrito pasado su tamaño real se pierde o pisa el principio | usarla solo con su tamaño real |
 | Tarjeta lenta para video | la cámara corta la grabación aunque la tarjeta esté sana | una más rápida |
 
-Antes de esta sección, la aplicación solo rescataba el contenido. La sección «Cuidar tarjeta»
+Antes de esta sección, la aplicación solo rescataba el contenido. La sección «Revisar tarjeta»
 (`recuperador/core/salud_tarjeta.py`) distingue estas causas y, cuando tiene arreglo, lo aplica.
 
 ## Lo que no se negocia
@@ -28,7 +28,7 @@ interfaz:
    El trabajo vuelve a preguntar a Windows por el disco con su número y su tamaño
    (`trabajos.trabajo_tarjeta`): lo que mande la interfaz no basta.
 2. **Copia completa antes de escribir** (`exigir_copia`): tiene que existir la copia `.img` de
-   «Recuperar», del mismo tamaño, con su mapa terminado, y sectores repartidos por toda la
+   «Rescatar fotos», del mismo tamaño, con su mapa terminado, y sectores repartidos por toda la
    copia (al menos uno con contenido) tienen que coincidir con la tarjeta (`copia_completa`). Después de una operación propia, la
    tarjeta ya no coincide con la copia; para poder seguir (probar y luego formatear) se guarda
    junto a la copia un sello con la huella del primer y del último MiB tal como quedaron

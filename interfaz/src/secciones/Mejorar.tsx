@@ -107,7 +107,7 @@ export default function Mejorar({ arranque, visible, ocupada }:
   };
 
   const lanzar = async () => {
-    if (!salida) { setAviso("Elige primero la carpeta donde guardar los videos mejorados."); return; }
+    if (!salida) { setAviso("Elige primero la carpeta donde guardar lo mejorado."); return; }
     hechos.current = 0;
     setClips((cs) => cs.map((c) => ({ ...c, resultado: undefined })));
     const tramos = Object.fromEntries(clips.filter((c) => c.tramo).map((c) => [c.ruta, c.tramo]));
@@ -124,18 +124,21 @@ export default function Mejorar({ arranque, visible, ocupada }:
   };
   const enCurso = (i: number) => activo && Math.floor((trabajo?.fraccion ?? 0) * n) === i;
 
+  // cuánto tardaría cada método con lo que hay en la cola, en palabras (antes: «×9» = veces la duración)
+  const durCola = clips.filter((c) => c.clase !== "foto").reduce((a, c) => a + largo(c), 0);
+  const tarda = (veces: number, palabra: string) => (durCola ? `≈ ${tiempoLlano(durCola * veces)}` : palabra);
   const metodos = [
-    { valor: "clasico" as const, titulo: "Clásico", detalle: "Quita ruido y agranda con filtros. No inventa detalle.", dato: "×0.9" },
-    { valor: "ia" as const, titulo: "IA", detalle: "Reconstruye bordes y textura cuadro a cuadro.", dato: "×9", desactivada: arranque.ia },
+    { valor: "clasico" as const, titulo: "Clásico", detalle: "Quita ruido y agranda con filtros. No inventa detalle.", dato: tarda(0.9, "rápido") },
+    { valor: "ia" as const, titulo: "IA", detalle: "Reconstruye bordes y textura cuadro a cuadro.", dato: tarda(9, "lento"), desactivada: arranque.ia },
     { valor: "ia_video" as const, titulo: "IA de video", detalle: "Junta cuadros vecinos: recupera caras y letras. La piel puede verse pintada.",
-      dato: "×100", desactivada: arranque.ia_video || (soloFotos ? "Solo para videos: una foto no tiene cuadros vecinos." : "") },
+      dato: tarda(100, "muy lento"), desactivada: arranque.ia_video || (soloFotos ? "Solo para videos: una foto no tiene cuadros vecinos." : "") },
   ];
 
   return (
     <div className="seccion">
       <Cabecera s="mejorar" titulo="Mejorar"
-        sub={clip ? <span className="tecnica" title={clip.ruta}>{clip.nombre}{clip.info &&
-          ` · ${clip.info.ancho}×${clip.info.alto} · ${(clip.info.codec ?? "").toUpperCase()} · ${duracion(clip.info.duracion)}${clip.info.sonido ? ` · sonido ${Math.round(clip.info.frecuencia / 1000)} kHz` : " · sin sonido"}`}</span>
+        sub={clip ? <span title={clip.info ? `${clip.ruta}\n${clip.info.ancho}×${clip.info.alto} · ${(clip.info.codec ?? "").toUpperCase()}${clip.info.sonido ? ` · sonido ${Math.round(clip.info.frecuencia / 1000)} kHz` : " · sin sonido"}` : clip.ruta}>
+          {clip.nombre}{clip.info?.duracion != null && ` · ${duracion(clip.info.duracion)}`}{clip.info && !clip.info.sonido && " · sin sonido"}</span>
           : "Agranda videos y fotos viejos hasta 4K, limpia la imagen y restaura el sonido"}
         datos={vista?.ancho ? [[`${vista.ancho}×${vista.alto}`, "tamaño final"]] : []} />
 
@@ -157,7 +160,7 @@ export default function Mejorar({ arranque, visible, ocupada }:
       </div>
 
       <aside className="inspector">
-        <div className="cuerpo">
+        <fieldset className="cuerpo" disabled={activo}>
           <Grupo titulo="Tamaño final">
             <Segmentado etiqueta="Tamaño final" valor={resolucion} cambiar={setResolucion}
               opciones={[["igual", "Igual"], ["1080p", "1080p"], ["4K", "4K"]]} />
@@ -167,7 +170,7 @@ export default function Mejorar({ arranque, visible, ocupada }:
               mide {vista.ancho_original}×{vista.alto_original}: {resolucion === "igual" ? "con «Igual»" : `a ${resolucion}`} no se agranda.
               La IA solo actúa al agrandar; aquí solo se quita ruido, por eso el cambio es leve.</span></span>
             : soloFotos ? `Cada foto tarda unos segundos${arranque.tarjeta_grafica ? ", usando tu tarjeta gráfica" : " (sin tarjeta gráfica compatible: irá más lento)"}.`
-            : `×N = veces la duración del video que tarda${arranque.tarjeta_grafica ? ", usando tu tarjeta gráfica" : " (sin tarjeta gráfica compatible: irá más lento)"}.`}>
+            : `Los tiempos son aproximados${arranque.tarjeta_grafica ? ", usando tu tarjeta gráfica" : " (sin tarjeta gráfica compatible: irá más lento)"}.`}>
             <Opciones etiqueta="Cómo agrandar" valor={soloFotos && opciones.metodo === "ia_video" ? "ia" : opciones.metodo}
               cambiar={setMetodo} opciones={soloFotos
                 ? metodos.map((m) => ({ ...m, dato: m.valor === "ia_video" ? undefined : `~${POR_FOTO[m.valor]} s` })) : metodos} />
@@ -176,12 +179,12 @@ export default function Mejorar({ arranque, visible, ocupada }:
             <Interruptor titulo="Imagen" detalle="Grano, ruido y rayas de entrelazado" activo={limpiarImagen} cambiar={setLimpiarImagen} />
             {!soloFotos && <Interruptor titulo="Sonido" detalle="Siseo, chasquidos y zumbido; volumen parejo" activo={limpiarSonido} cambiar={setLimpiarSonido} />}
             {!soloFotos && limpiarSonido && !!clip?.info?.sonido && clip.info.frecuencia <= 16000 &&
-              <Interruptor titulo="Inventar agudos" detalle={`El sonido es de ${clip.info.frecuencia / 1000} kHz (apagado). Agrega agudos aproximados, suaves; pruébalo antes en un tramo corto`} activo={agudos} cambiar={setAgudos} />}
+              <Interruptor titulo="Dar más brillo al sonido (experimental)" detalle="El sonido de este video es apagado. Esto agrega agudos aproximados y suaves; pruébalo antes en un tramo corto" activo={agudos} cambiar={setAgudos} />}
           </Grupo>
           <Grupo titulo="Guardar en">
             <SelectorCarpeta ruta={salida} cambiar={setSalida} vacio="Carpeta para los mejorados" />
           </Grupo>
-        </div>
+        </fieldset>
         <div className="pie">
           {activo && trabajo ? (
             <>
@@ -199,7 +202,8 @@ export default function Mejorar({ arranque, visible, ocupada }:
                     : trabajo.final.tipo === "cancelado" ? "Cancelado. Lo que no terminó no se guardó." : trabajo.final.mensaje}</span>
                 </div>
               )}
-              <button className="boton principal" disabled={!clips.length} onClick={lanzar}>
+              {!salida && <div className="aviso"><Icono n="info" t={14} />Elige dónde guardar lo mejorado para poder empezar.</div>}
+          <button className="boton principal" disabled={!clips.length || !salida} onClick={lanzar}>
                 {clips.length ? `Mejorar ${queMejorar}${estimado ? ` · ~${tiempoLlano(estimado)}` : ""}` : "Mejorar"}
               </button>
               {trabajo?.final && salida && <button className="boton" onClick={async () => { (await api()).abrir(salida); limpiar(); }}>
@@ -212,22 +216,23 @@ export default function Mejorar({ arranque, visible, ocupada }:
       <footer className="franja">
         <div className="cola">
           {clips.map((c, i) => (
-            <div key={c.ruta} className="clip" aria-current={i === actual} role="button" tabIndex={0}
-              onClick={() => { setActual(i); setSegundo(null); }} onKeyDown={(e) => e.key === "Enter" && setActual(i)}>
+            <div key={c.ruta} className="clip" aria-current={i === actual}>
+              <button className="clip-ver" aria-label={`Ver ${c.nombre}`} onClick={() => { setActual(i); setSegundo(null); }}>
               <div className="im" style={{ backgroundImage: c.mini ? `url(${c.mini})` : undefined }}>
                 {c.clase === "foto" && <span className="dur">foto</span>}
                 {c.info?.duracion != null && <span className={`dur${c.tramo ? " con-tramo" : ""}`}
                   title={c.tramo ? `Solo de ${duracion(c.tramo[0])} a ${duracion(c.tramo[1])}` : undefined}>
                   {c.tramo ? `✂ ${duracion(largo(c))}` : duracion(c.info.duracion)}</span>}
-                {!activo && <button className="quitar" aria-label={`Quitar ${c.nombre}`} onClick={(e) => { e.stopPropagation(); quitar(i); }}><Icono n="x" t={13} /></button>}
               </div>
               <span className="nombre" title={c.ruta}>{c.nombre}</span>
+              </button>
+              {!activo && <button className="quitar" aria-label={`Quitar ${c.nombre}`} onClick={() => quitar(i)}><Icono n="x" t={13} /></button>}
               <div className="barrita"><b style={{ width: `${Math.round(avanceDe(i) * 100)}%` }} /></div>
               <span className="sub">
                 {c.resultado ? <EstadoArchivo estado={c.resultado.estado} /> : enCurso(i)
                   ? <EstadoArchivo enCurso /> : <span>{c.tam_legible}</span>}
-                {c.resultado?.salida && <button className="boton solo-icono" title="Ver el resultado"
-                  onClick={async (e) => { e.stopPropagation(); (await api()).abrir(c.resultado!.salida!); }}><Icono n="abrir" t={13} /></button>}
+                {c.resultado?.salida && <button className="boton solo-icono" title="Ver el resultado" aria-label={`Abrir el resultado de ${c.nombre}`}
+                  onClick={async () => { (await api()).abrir(c.resultado!.salida!); }}><Icono n="abrir" t={13} /></button>}
               </span>
             </div>
           ))}
@@ -235,7 +240,7 @@ export default function Mejorar({ arranque, visible, ocupada }:
             <Icono n="mas" /><span>Agregar</span></button>}
         </div>
       </footer>
-      {aviso && <Dialogo titulo="Atención" texto={aviso} cerrar={() => setAviso(null)} />}
+      {aviso && <Dialogo titulo="Falta un paso" texto={aviso} cerrar={() => setAviso(null)} />}
     </div>
   );
 }
@@ -270,7 +275,7 @@ function Visor({ vista, calculando, textoCalculo, metodo, sinAgrandar, info, seg
   }, [vista?.antes]);
   // Lupa doble: al pasar el ratón, el mismo punto al 100 % en el original y en el mejorado.
   // Ajustada a la ventana, una foto grande se ve varias veces más chica y el detalle no se nota.
-  const [lupa, setLupa] = useState(true);
+  const [lupa, setLupa] = useState(false);   // apagada de inicio: algo que sigue al ratón solo, distrae
   const [raton, setRaton] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => {
     const el = caja.current;
