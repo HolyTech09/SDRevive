@@ -29,6 +29,8 @@ const trazos: Record<string, ReactNode> = {
   inicio: <><path d="M4 11.5 12 5l8 6.5" /><path d="M6.5 10v9.5h11V10" /><path d="M10 19.5v-5h4v5" /></>,
   sol: <><circle cx="12" cy="12" r="3.6" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></>,
   luna: <><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" /></>,
+  chispa: <><path d="M12 3.5 13.9 10.1 20.5 12l-6.6 1.9L12 20.5l-1.9-6.6L3.5 12l6.6-1.9z" /><path d="M19 3.5v3M17.5 5h3" /></>,
+  quieto: <><path d="M12 3.5 13.9 10.1 20.5 12l-6.6 1.9L12 20.5l-1.9-6.6L3.5 12l6.6-1.9z" /><path d="M4 4l16 16" /></>,
 };
 export function Icono({ n, t = 18 }: { n: keyof typeof trazos | string; t?: number }) {
   return (
@@ -62,7 +64,7 @@ export function Cabecera({ s, titulo, sub, datos = [], children }:
       </div>
       <div className="datos">
         {children}
-        {datos.map(([v, e]) => <div key={e} className="dato-cab"><b className="num">{v}</b><small>{e}</small></div>)}
+        {datos.map(([v, e]) => <div key={e} className="dato-cab"><b key={String(v)} className="num cifra">{v}</b><small>{e}</small></div>)}
       </div>
     </header>
   );
@@ -243,6 +245,7 @@ export function TiraAvance({ t, cancelar, abrirCarpeta, reposo }:
         {f && abrirCarpeta && <button className="boton chico" onClick={abrirCarpeta}>Abrir carpeta</button>}
       </span>
       <div className="barra-larga"><b style={{ width: `${f?.tipo === "fin" ? 100 : pct}%` }} /></div>
+      {f?.tipo === "fin" && <span className="chispas" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} />)}</span>}
       {f && f.notas.length > 0 && <div className="notas">{f.notas.map((n, i) => <span key={i}>{n}</span>)}</div>}
     </div>
   );

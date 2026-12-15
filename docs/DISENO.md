@@ -257,7 +257,14 @@ principal fijo abajo, y la tira de avance abajo. **Tema oscuro** (botón del rie
 ajuste `tema` y, sin ajuste, sigue al de Windows): la misma mesa con la luz apagada. «Parcial» va en
 ámbar y «Completo» en verde, en pastillas. Segoe UI Variable; Cascadia Mono solo para rutas, tamaños y
 datos técnicos. La barra de título de Windows y el fondo de la ventana siguen al tema
-(`app.barra_titulo`, `Api.tema_ventana`).
+(`app.barra_titulo`, `Api.tema_ventana`). **Luz y movimiento**: detrás de todo, tres manchas de luz muy
+desenfocadas se mueven despacio (`.aurora`) y las tarjetas y el riel son de vidrio translúcido
+(`backdrop-filter`), así que esa luz se asoma por ellos. Las secciones entran enfocándose, las cifras de
+la cabecera entran rodando al cambiar, el icono del riel brinca al elegirlo, la chispa del logo destella
+de vez en cuando, al terminar un trabajo saltan chispas desde la barra y el tema nuevo se abre en
+círculo desde su botón (View Transitions). **Animaciones** (botón ✦ del riel; ajuste `movimiento`): sin
+ajuste siguen a Windows (si están apagadas allí, queda solo un fundido corto); el botón las enciende o
+las quita a mano.
 
 - **Mejorar**: visor antes/después con cortina arrastrable (doble clic = 100 %), línea de tiempo
   con miniaturas para elegir el cuadro, y la vista previa al tamaño final con el método elegido

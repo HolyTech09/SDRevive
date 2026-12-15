@@ -257,7 +257,14 @@ progress strip below. **Dark theme** (button on the rail; saved in the `tema` se
 setting, it follows Windows): the same table with the light off. «Parcial» (Partial) is amber and
 «Completo» (Complete) green, in pills. Segoe UI Variable; Cascadia Mono only for paths, sizes and
 technical data. The Windows title bar and the window background follow the theme
-(`app.barra_titulo`, `Api.tema_ventana`).
+(`app.barra_titulo`, `Api.tema_ventana`). **Light and motion**: behind everything, three very blurred
+patches of light drift slowly (`.aurora`), and the cards and the rail are translucent glass
+(`backdrop-filter`), so that light shows through them. Sections come in coming into focus, the header
+figures roll in when they change, the rail icon bounces when chosen, the logo's spark glints now and
+then, sparks jump from the bar when a job finishes, and the new theme opens in a circle from its button
+(View Transitions). **Animations** (✦ button on the rail; setting `movimiento`): with no setting they
+follow Windows (if they are off there, only a short fade is left); the button turns them on or off by
+hand.
 
 - **Mejorar** (Enhance): before/after viewer with a draggable wipe curtain (double click = 100 %), timeline
   with thumbnails to choose the frame, and the preview at the final size with the chosen method

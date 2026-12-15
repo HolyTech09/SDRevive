@@ -65,7 +65,8 @@ class Edge:
         return r.get("result", {}).get("value")
 
     async def ir(self, hash_: str, tema: str = "light"):
-        await self.cdp("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": tema}])
+        await self.cdp("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": tema},
+                                                                 {"name": "prefers-reduced-motion", "value": "no-preference"}])
         await self.cdp("Page.navigate", url=f"{URL}/?{time.time()}#{hash_}")
         await asyncio.sleep(2.0)
         await self.js(PUNTERO)

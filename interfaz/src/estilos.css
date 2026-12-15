@@ -30,6 +30,10 @@
   --bisel: linear-gradient(225deg, transparent 9px, #000 9.5px);   /* el corte en esquina de una SD (como máscara) */
   --ease-salida: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-mover: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-resorte: cubic-bezier(0.34, 1.56, 0.64, 1);   /* un pequeño rebote: lo que se elige o aparece */
+  --vidrio: color-mix(in oklab, var(--tarjeta) 78%, transparent);   /* tarjetas translúcidas sobre la luz del fondo */
+  --desenfoque: blur(22px) saturate(1.5);
+  --aurora-opacidad: 0.6;
   --letra: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --letra-titulo: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
@@ -69,6 +73,8 @@
   --acento: #9b8afb; --acento-hover: #b0a2ff; --acento-texto: #170f3a; --acento-tinta: #b3a6ff;
   --acento-suave: rgba(155, 138, 251, 0.16);
   --riel: #0c0a18;
+  --vidrio: color-mix(in oklab, var(--tarjeta) 80%, transparent);
+  --aurora-opacidad: 0.6;
   --grano-opacidad: 0.07;
 }
 
@@ -96,10 +102,11 @@ input, textarea { font: inherit; caret-color: var(--acento); }
    ===================================================================================== */
 .app { display: grid; grid-template-columns: 84px minmax(0, 1fr); height: 100%; }
 .riel { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 16px 8px 14px;
-  background: var(--riel); color: var(--riel-texto); box-shadow: inset -1px 0 rgba(255, 255, 255, 0.04); }
-.riel .marca { width: 44px; height: 44px; display: grid; place-items: center; margin-bottom: 20px; }
+  background: color-mix(in oklab, var(--riel) 92%, transparent); backdrop-filter: var(--desenfoque); color: var(--riel-texto);
+  box-shadow: inset -1px 0 rgba(255, 255, 255, 0.06); z-index: 2; }
+.riel .marca { position: relative; width: 44px; height: 44px; display: grid; place-items: center; margin-bottom: 20px; }
 .riel .marca img { display: block; border-radius: 10px; transition: transform 600ms var(--ease-salida); }
-.riel .marca:hover img { transform: rotate(-6deg) scale(1.05); }
+.riel .marca:hover img { transform: scale(1.07); }
 .riel > button { width: 68px; min-height: 56px; border: 0; border-radius: 10px; background: none; color: var(--riel-texto);
   display: grid; justify-items: center; align-content: center; gap: 5px; padding: 6px 0; cursor: pointer; position: relative; z-index: 1;
   transition: color 160ms, transform 140ms var(--ease-salida); }
@@ -114,7 +121,7 @@ input, textarea { font: inherit; caret-color: var(--acento); }
 /* la ficha: un brillo leve y una muesca amarilla en el borde, que se desliza a la sección abierta */
 .riel .ficha { position: absolute; left: 0; top: 0; width: 68px; height: 56px; border-radius: 10px; pointer-events: none;
   background: rgba(246, 244, 255, 0.07);
-  transition: transform 460ms var(--ease-salida), width 300ms, height 300ms; }
+  transition: transform 560ms var(--ease-resorte), width 300ms, height 300ms; }
 .riel .ficha::before { content: ""; position: absolute; left: -8px; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--riel-acento); }
 .riel .separador { width: 28px; height: 1px; background: rgba(246, 244, 255, 0.1); margin: 6px 0; }
 .riel .abajo { margin-top: auto; display: grid; justify-items: center; gap: 10px; }
@@ -124,8 +131,10 @@ input, textarea { font: inherit; caret-color: var(--acento); }
 .riel .tema:active { transform: rotate(-30deg) scale(0.92); }
 .riel .escudo { color: color-mix(in oklab, var(--riel-texto) 60%, transparent); display: grid; }
 .riel :focus-visible { outline-color: var(--riel-acento); }
-.pista { position: fixed; z-index: 50; pointer-events: none; background: var(--texto); color: var(--fondo); padding: 5px 9px; border-radius: 8px;
-  font-size: 12px; white-space: nowrap; box-shadow: var(--sombra-alta); animation: aparecer 160ms var(--ease-salida); }
+.pista { position: fixed; z-index: 50; pointer-events: none; background: color-mix(in oklab, var(--texto) 90%, transparent); backdrop-filter: blur(8px);
+  color: var(--fondo); padding: 5px 9px; border-radius: 8px;
+  font-size: 12px; white-space: nowrap; box-shadow: var(--sombra-alta); animation: pista-entra 220ms var(--ease-resorte); }
+@keyframes pista-entra { from { opacity: 0; transform: translateX(-6px) scale(0.92); } to { opacity: 1; transform: none; } }
 
 /* =====================================================================================
    Una sección: cabecera, tarjeta de trabajo, tarjeta de ajustes y tira de avance
@@ -134,7 +143,7 @@ input, textarea { font: inherit; caret-color: var(--acento); }
   gap: 14px; padding: 22px 24px 20px; min-width: 0; min-height: 0; }
 .barra { grid-column: 1 / 3; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; min-width: 0; padding: 0 2px; }
 .mosaico { width: 46px; height: 46px; border-radius: 9px; -webkit-mask: var(--bisel); mask: var(--bisel); display: grid; place-items: center; flex: none;
-  background: var(--texto); color: var(--fondo); transition: background-color 220ms, color 220ms; }
+  background: var(--texto); color: var(--fondo); transition: background-color 220ms, color 220ms, transform 420ms var(--ease-resorte); }
 .barra .titulos { min-width: 0; display: grid; gap: 3px; }
 .barra h1 { margin: 0; font: 600 25px/1.1 var(--letra-titulo); letter-spacing: -0.015em; }
 .barra .ruta { color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -146,7 +155,7 @@ input, textarea { font: inherit; caret-color: var(--acento); }
 .dato-cab b { font: 600 22px/1.15 var(--letra-titulo); font-variant-numeric: tabular-nums; }
 .dato-cab small { color: var(--tenue); font-size: 12px; }
 
-.trabajo-area, .inspector, .franja { background: var(--tarjeta); border-radius: var(--radio); box-shadow: var(--sombra); outline: 1px solid var(--linea); outline-offset: -1px;
+.trabajo-area, .inspector, .franja { background: var(--vidrio); backdrop-filter: var(--desenfoque); border-radius: var(--radio); box-shadow: var(--sombra); outline: 1px solid var(--linea); outline-offset: -1px;
   transition: background-color 300ms var(--ease-salida), box-shadow 300ms; }
 .trabajo-area { position: relative; min-width: 0; min-height: 0; display: grid; overflow: hidden; }
 .inspector { grid-column: 2; grid-row: 2 / 4; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
@@ -160,7 +169,7 @@ input, textarea { font: inherit; caret-color: var(--acento); }
 .seccion > .inspector .cuerpo > :nth-child(2) { animation-delay: 40ms; }
 .seccion > .inspector .cuerpo > :nth-child(3) { animation-delay: 80ms; }
 .seccion > .inspector .cuerpo > :nth-child(n+4) { animation-delay: 120ms; }
-@keyframes enfocar { from { opacity: 0; transform: translateY(6px) scale(0.995); } to { opacity: 1; transform: none; } }
+@keyframes enfocar { from { opacity: 0; transform: translateY(8px) scale(0.99); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes subir { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
 
@@ -185,7 +194,7 @@ input, textarea { font: inherit; caret-color: var(--acento); }
 .opcion:disabled { cursor: not-allowed; opacity: .45; }
 .opcion .bola { width: 16px; height: 16px; margin-top: 1px; border-radius: 50%; border: 1.5px solid var(--muy-tenue); background: var(--tarjeta);
   transition: border-color 160ms, box-shadow 220ms; }
-.opcion[aria-checked="true"] .bola { border: 5px solid var(--acento); animation: marcar 280ms var(--ease-salida); }
+.opcion[aria-checked="true"] .bola { border: 5px solid var(--acento); animation: marcar 420ms var(--ease-resorte); }
 @keyframes marcar { from { transform: scale(0.6); } to { transform: scale(1); } }
 .opcion b { font-weight: 600; display: block; }
 .opcion small { display: block; color: var(--tenue); font-size: 12px; margin-top: 2px; }
@@ -195,7 +204,7 @@ input, textarea { font: inherit; caret-color: var(--acento); }
 .interruptor small { display: block; color: var(--tenue); font-size: 12px; }
 .interruptor .sw { flex: none; width: 36px; height: 20px; border-radius: 10px; background: var(--hundido-2); position: relative; transition: background-color 220ms var(--ease-salida); }
 .interruptor .sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 280ms var(--ease-salida), width 160ms; }
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 420ms var(--ease-resorte), width 160ms; }
 .interruptor:active .sw::after { width: 19px; }
 .interruptor[aria-checked="true"] .sw { background: var(--acento); }
 .interruptor[aria-checked="true"] .sw::after { transform: translateX(16px); }
@@ -270,7 +279,7 @@ input, textarea { font: inherit; caret-color: var(--acento); }
 /* =====================================================================================
    Tira de avance (abajo, en su propia tarjeta)
    ===================================================================================== */
-.avance { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 14px 20px 16px; }
+.avance { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 14px 20px 16px; }
 .avance .texto { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-weight: 500; }
 .avance .texto.tenue { font-weight: 400; }
 .avance .cifras { font: 12px var(--mono); color: var(--tenue); white-space: nowrap; display: flex; align-items: center; gap: 4px; }
@@ -301,7 +310,7 @@ input, textarea { font: inherit; caret-color: var(--acento); }
    ===================================================================================== */
 .tabla-env { overflow: auto; min-height: 0; }
 table.archivos { width: 100%; border-collapse: collapse; }
-.archivos th { position: sticky; top: 0; z-index: 1; background: var(--tarjeta); text-align: left; font: 600 12px/1 var(--letra); color: var(--tenue);
+.archivos th { position: sticky; top: 0; z-index: 1; background: color-mix(in oklab, var(--tarjeta) 92%, transparent); backdrop-filter: blur(12px); text-align: left; font: 600 12px/1 var(--letra); color: var(--tenue);
   padding: 16px 14px 12px; border-bottom: 1px solid var(--linea); }
 .archivos th:first-child, .archivos td:first-child { padding-left: 20px; }
 .archivos td { padding: 10px 14px; border-bottom: 1px solid var(--linea-suave); vertical-align: middle; transition: background-color 140ms; }
@@ -351,7 +360,7 @@ table.archivos { width: 100%; border-collapse: collapse; }
   45% { filter: blur(3px) grayscale(0.5); opacity: 1; }
   100% { filter: none; transform: none; }
 }
-.pieza:hover .im { transform: translateY(-3px); box-shadow: var(--sombra-alta); }
+.pieza:hover .im { transform: translateY(-4px) scale(1.02); box-shadow: var(--sombra-alta); }
 .pieza:focus-visible { outline: none; }
 .pieza:focus-visible .im { outline: 2px solid var(--acento); outline-offset: 2px; }
 .pieza .im .estado { position: absolute; left: 6px; bottom: 6px; font-size: 11px; padding: 2px 8px; backdrop-filter: blur(6px); }
@@ -380,7 +389,7 @@ table.archivos { width: 100%; border-collapse: collapse; }
 .grande-datos { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 12.5px; }
 .grande-datos b { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .grande-pie .botones { display: flex; gap: 6px; flex: none; }
-@keyframes emerger { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes emerger { from { opacity: 0; transform: translateY(12px) scale(0.96); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 
 /* =====================================================================================
    Mejorar: visor antes / después, línea de tiempo y cola
@@ -460,7 +469,7 @@ table.archivos { width: 100%; border-collapse: collapse; }
    ===================================================================================== */
 .dialogo-fondo { position: fixed; inset: 0; background: color-mix(in oklab, var(--fondo) 40%, rgba(0, 0, 0, 0.45)); backdrop-filter: blur(8px);
   display: grid; place-items: center; z-index: 60; animation: aparecer 220ms var(--ease-salida); }
-.dialogo { width: min(480px, calc(100% - 32px)); background: var(--tarjeta); border-radius: 22px; padding: 24px; display: grid; gap: 12px; box-shadow: var(--sombra-alta); animation: emerger 360ms var(--ease-salida); }
+.dialogo { width: min(480px, calc(100% - 32px)); background: color-mix(in oklab, var(--tarjeta) 88%, transparent); backdrop-filter: var(--desenfoque); border-radius: 22px; padding: 24px; display: grid; gap: 12px; box-shadow: var(--sombra-alta); animation: emerger 360ms var(--ease-salida); }
 .dialogo h3 { margin: 0; font: 600 18px var(--letra-titulo); }
 .dialogo p { margin: 0; color: var(--tenue); white-space: pre-line; user-select: text; }
 .dialogo .botones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
@@ -476,7 +485,7 @@ table.archivos { width: 100%; border-collapse: collapse; }
 
 /* la mesa: copia clara con una luz cálida detrás de la tarjeta */
 .mesa { position: relative; overflow: hidden; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 56px;
-  padding: 36px 44px; border-radius: var(--radio); background: var(--tarjeta); outline: 1px solid var(--linea); outline-offset: -1px; box-shadow: var(--sombra); }
+  padding: 36px 44px; border-radius: var(--radio); background: var(--vidrio); backdrop-filter: var(--desenfoque); outline: 1px solid var(--linea); outline-offset: -1px; box-shadow: var(--sombra); }
 .mesa::before { content: ""; position: absolute; left: -10%; top: 50%; width: 62%; aspect-ratio: 1; transform: translateY(-50%); pointer-events: none;
   background: radial-gradient(closest-side, color-mix(in oklab, var(--acento) 16%, transparent), transparent); }
 .sd { position: relative; width: 200px; display: block; filter: drop-shadow(0 18px 22px rgba(30, 20, 80, 0.24)); animation: insertar 900ms var(--ease-salida) both; }
@@ -505,7 +514,7 @@ table.archivos { width: 100%; border-collapse: collapse; }
 .mesa-acciones .boton.principal { padding: 12px 22px; font-size: 14.5px; }
 
 /* lo demás que hace la app: una lista, no mosaicos */
-.herramientas { min-height: 0; display: flex; flex-direction: column; border-radius: var(--radio); background: var(--tarjeta);
+.herramientas { min-height: 0; display: flex; flex-direction: column; border-radius: var(--radio); background: var(--vidrio); backdrop-filter: var(--desenfoque);
   outline: 1px solid var(--linea); outline-offset: -1px; box-shadow: var(--sombra); overflow: hidden; }
 .herramientas h2 { margin: 0; padding: 18px 20px 10px; font: 600 13px var(--letra); color: var(--tenue); }
 .herramienta { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; flex: 1; min-height: 64px;
@@ -519,7 +528,7 @@ table.archivos { width: 100%; border-collapse: collapse; }
 .herramienta .ir { color: var(--muy-tenue); display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600;
   transition: color 160ms, transform 260ms var(--ease-salida); }
 .herramienta:hover { background: var(--hundido); }
-.herramienta:hover .mosaico { background: var(--acento); color: var(--acento-texto); }
+.herramienta:hover .mosaico { background: var(--acento); color: var(--acento-texto); transform: rotate(-6deg) scale(1.06); }
 .herramienta:hover .ir { color: var(--acento-tinta); transform: translateX(3px); }
 .herramienta .ir.vivo { color: var(--acento-tinta); }
 .punto-vivo { width: 8px; height: 8px; border-radius: 50%; background: var(--acento); animation: latido-acento 1.8s var(--ease-salida) infinite; }
@@ -528,6 +537,73 @@ table.archivos { width: 100%; border-collapse: collapse; }
 .promesa { grid-column: 1 / 3; display: flex; align-items: center; gap: 10px; padding: 0 4px; color: var(--tenue); font-size: 12.5px; }
 .promesa svg { flex: none; color: var(--bien); }
 .promesa b { color: var(--texto); font-weight: 600; }
+
+/* =====================================================================================
+   Luz y movimiento: el fondo respira, las tarjetas son de vidrio y lo que cambia se nota
+   ===================================================================================== */
+/* aurora: tres manchas de luz muy desenfocadas que se mueven despacio detrás de todo */
+.aurora { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.aurora i { position: absolute; border-radius: 50%; filter: blur(80px); opacity: var(--aurora-opacidad); will-change: transform; }
+.aurora i:nth-child(1) { width: 48vw; height: 48vw; left: -10vw; top: -16vw; background: color-mix(in oklab, var(--acento) 42%, transparent);
+  animation: deriva-a 38s ease-in-out infinite alternate; }
+.aurora i:nth-child(2) { width: 36vw; height: 36vw; right: -8vw; bottom: -14vw; background: color-mix(in oklab, #ffd166 48%, transparent);
+  animation: deriva-b 46s ease-in-out infinite alternate; }
+.aurora i:nth-child(3) { width: 30vw; height: 30vw; left: 42vw; top: 28vh; background: color-mix(in oklab, #7fc8ff 30%, transparent);
+  animation: deriva-c 54s ease-in-out infinite alternate; }
+:root[data-tema="oscuro"] .aurora i:nth-child(2) { background: color-mix(in oklab, #ffd166 22%, transparent); }
+@keyframes deriva-a { to { transform: translate(18vw, 14vh) scale(1.15); } }
+@keyframes deriva-b { to { transform: translate(-22vw, -18vh) scale(0.9); } }
+@keyframes deriva-c { to { transform: translate(-16vw, 20vh) scale(1.2); } }
+.seccion, .panel, .vacio, .fallo-seccion { position: relative; z-index: 1; }
+
+/* la chispa del logo destella de vez en cuando (y al pasar el ratón) */
+.riel .marca::after { content: ""; position: absolute; left: 22.5px; top: 6px; width: 12px; height: 12px; background: #fff; pointer-events: none;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); opacity: 0; animation: destello 6s ease-in-out 1.5s infinite; }
+.riel .marca:hover::after { animation: destello-ya 700ms ease-out; }
+@keyframes destello { 0%, 86%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); } 93% { opacity: 0.95; transform: scale(1.2) rotate(45deg); } }
+@keyframes destello-ya { 0% { opacity: 0; transform: scale(0.2); } 50% { opacity: 1; transform: scale(1.3) rotate(45deg); } 100% { opacity: 0; transform: scale(0.4) rotate(90deg); } }
+
+/* riel: el icono sube un poco al pasar y brinca al elegir la sección */
+.riel > button svg { transition: transform 320ms var(--ease-resorte); }
+.riel > button:hover svg { transform: translateY(-2px); }
+.riel > button[aria-current="page"] svg { animation: brinco 560ms var(--ease-resorte); }
+@keyframes brinco { 0% { transform: scale(0.7) rotate(-8deg); } 60% { transform: scale(1.12) rotate(3deg); } 100% { transform: none; } }
+.riel .tema svg { animation: girar-entra 560ms var(--ease-resorte); }
+@keyframes girar-entra { from { opacity: 0; transform: rotate(-90deg) scale(0.5); } to { opacity: 1; transform: none; } }
+
+/* las cifras de la cabecera entran rodando cuando cambian */
+.cifra { display: inline-block; animation: cifra 460ms var(--ease-resorte) both; }
+@keyframes cifra { from { opacity: 0; transform: translateY(50%) scale(0.9); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* botón principal: se eleva y lo cruza un brillo al pasar el ratón */
+.boton { position: relative; overflow: hidden; }
+.boton.principal:hover:not(:disabled) { transform: translateY(-1px); }
+.boton.principal:active:not(:disabled) { transform: translateY(0) scale(0.97); }
+.boton.principal::after { content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-110%);
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.32) 50%, transparent 70%); }
+.boton.principal:hover:not(:disabled)::after { transform: translateX(110%); transition: transform 800ms var(--ease-salida); }
+.enlace svg { transition: transform 320ms var(--ease-resorte); }
+.enlace:hover svg { transform: translateX(3px); }
+
+/* los sellos de estado de la galería aparecen con un saltito cuando la foto ya se reveló */
+.pieza .im.revelada .estado { animation: sello-entra 420ms var(--ease-resorte) both; animation-delay: calc(var(--retraso, 0ms) + 650ms); }
+@keyframes sello-entra { from { opacity: 0; transform: scale(0.6) translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* al terminar un trabajo saltan unas chispas desde el final de la barra */
+.chispas { position: absolute; right: 22px; bottom: 19px; width: 0; height: 0; pointer-events: none; }
+.chispas i { position: absolute; width: 11px; height: 11px; margin: -5.5px; background: var(--riel-acento); opacity: 0;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); animation: chispa 900ms var(--ease-salida) 120ms both; }
+.chispas i:nth-child(even) { background: var(--acento); width: 8px; height: 8px; margin: -4px; }
+.chispas i:nth-child(1) { --x: -26px; --y: -30px; } .chispas i:nth-child(2) { --x: -8px; --y: -40px; animation-delay: 160ms; }
+.chispas i:nth-child(3) { --x: 14px; --y: -32px; animation-delay: 200ms; } .chispas i:nth-child(4) { --x: -40px; --y: -12px; animation-delay: 140ms; }
+.chispas i:nth-child(5) { --x: 20px; --y: -10px; animation-delay: 240ms; } .chispas i:nth-child(6) { --x: -18px; --y: -48px; animation-delay: 280ms; }
+@keyframes chispa { 0% { opacity: 1; transform: translate(0, 0) scale(0) rotate(0deg); } 55% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1) rotate(120deg); } }
+
+/* cambio de tema: el nuevo se abre en círculo desde el botón */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: tema-circulo 650ms var(--ease-mover); }
+@keyframes tema-circulo { from { clip-path: circle(0 at var(--tema-x, 40px) var(--tema-y, 95%)); } to { clip-path: circle(150vmax at var(--tema-x, 40px) var(--tema-y, 95%)); } }
 
 /* =====================================================================================
    Ventanas estrechas
@@ -561,9 +637,11 @@ table.archivos { width: 100%; border-collapse: collapse; }
   .grande-pie, .grande-pie .botones { flex-wrap: wrap; }
 }
 
-/* menos movimiento: sin desplazamientos ni destellos; los cambios de estado se ven igual */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
-  .pieza .im.revelada { animation: aparecer 240ms both !important; }
-  .vacio .marco-soltar::after, .avance .barra-larga b::after, .barrita b::after { display: none !important; }
-}
+/* menos movimiento (Windows lo pide o se apagó en el riel): sin desplazamientos ni destellos; los cambios de estado se ven igual */
+:root[data-movimiento="reducido"] *, :root[data-movimiento="reducido"] *::before, :root[data-movimiento="reducido"] *::after {
+  animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+:root[data-movimiento="reducido"] .pieza .im.revelada { animation: aparecer 240ms both !important; }
+:root[data-movimiento="reducido"] .vacio .marco-soltar::after, :root[data-movimiento="reducido"] .avance .barra-larga b::after,
+:root[data-movimiento="reducido"] .barrita b::after, :root[data-movimiento="reducido"] .chispas,
+:root[data-movimiento="reducido"] .riel .marca::after { display: none !important; }
+:root[data-movimiento="reducido"] .aurora i { animation: none !important; }
