@@ -1,9 +1,9 @@
 ; Instalador de SDRevive (antes «QuickRevive» y, antes aún, «Recuperador») (Inno Setup 6).
 ;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" empaquetado\instalador.iss
-; Necesita antes build\dist\SDRevive (PyInstaller). Deja build\SDRevive-1.0.0-instalador.exe
+; Necesita antes build\dist\SDRevive (PyInstaller). Deja build\SDRevive-1.1.0-instalador.exe
 
 #define Nombre "SDRevive"
-#define Version "1.0.0"
+#define Version "1.1.0"
 
 [Setup]
 AppId={{6F0C2A71-3B7E-4C55-9E0B-52D1A8C4F1E3}

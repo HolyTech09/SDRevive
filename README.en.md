@@ -33,7 +33,7 @@ The overall design is in [docs/en/DESIGN.md](docs/en/DESIGN.md).
 
 ## How to open it
 
-**With the installer:** `build\SDRevive-1.0.0-instalador.exe` installs it with its shortcut;
+**With the installer:** `build\SDRevive-1.1.0-instalador.exe` installs it with its shortcut;
 Python is not needed. It uses Microsoft Edge WebView2, which already comes with Windows 10 and 11.
 
 **From this folder:**
@@ -222,7 +222,7 @@ code-signing certificate's thumbprint, it signs the program and the installer). 
    leaves the program in `build/dist/SDRevive/` (`SDRevive.exe` and what it needs).
 3. With Inno Setup 6 (installed in `%LOCALAPPDATA%\Programs\Inno Setup 6`):
    `& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" empaquetado\instalador.iss`
-   produces `build\SDRevive-1.0.0-instalador.exe` (~92 MB; asks for permissions and installs in
+   produces `build\SDRevive-1.1.0-instalador.exe` (~97 MB; asks for permissions and installs in
    «Program Files», with a shortcut in the Start menu and, if you want, on the desktop; it is
    uninstalled from Windows).
 

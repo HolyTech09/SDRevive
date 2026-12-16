@@ -43,3 +43,19 @@ def test_la_firma_no_guarda_secretos():
     assert not re.search(r"(?i)signtool[^\n]*\s/p\s", guion)       # nunca una clave en la linea de ordenes
     assert not re.search(r"(?i)\.pfx", guion)
     assert "--require-hashes" in guion
+
+
+def test_la_version_es_la_misma_en_todos_lados():
+    """Instalador, propiedades del .exe e interfaz dicen la misma versión."""
+    import json
+
+    iss = (RAIZ / "empaquetado" / "instalador.iss").read_text(encoding="utf-8-sig")
+    version = re.search(r'#define Version "([\d.]+)"', iss).group(1)
+    txt = (RAIZ / "empaquetado" / "version.txt").read_text(encoding="utf-8")
+    numeros = ", ".join(version.split(".") + ["0"])
+    assert txt.count(f"({numeros})") == 2
+    assert txt.count(f"'{version}'") == 2
+    paquete = json.loads((RAIZ / "interfaz" / "package.json").read_text(encoding="utf-8"))
+    assert paquete["version"] == version
+    for leeme in ("README.md", "README.en.md"):
+        assert f"SDRevive-{version}-instalador.exe" in (RAIZ / leeme).read_text(encoding="utf-8")
