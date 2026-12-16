@@ -290,8 +290,22 @@ anterior. El paquete Python sigue llamándose `recuperador`, y los ajustes sigue
 - **Escaneo antes de entregar:** `MpCmdRun.exe -Scan -ScanType 3 -File` sobre el instalador y
   `build/dist`.
 
-**Falta la firma de código**, porque el certificado es de pago. SmartScreen mostrará «editor
-desconocido».
+**Construcción en un paso y dependencias con huella.** `empaquetado/construir.ps1` hace la
+interfaz, el ejecutable, la autoprueba, el instalador y el escaneo de Defender, y termina con el
+SHA-256 del instalador. Con `-Dependencias` instala las versiones exactas de
+`requirements-bloqueado.txt` (generado con `pip-compile --generate-hashes`, 321 huellas SHA-256):
+si un paquete descargado no coincide, pip se niega a instalarlo. Con `-Auditar` las revisa con
+`pip-audit`. La primera revisión (2026-12-15) encontró 42 fallos conocidos en Pillow 12.3.0, todos
+corregidos en la 13.0.0; Pillow es justo lo que abre las fotos de la tarjeta, así que se pasó a
+13.0.0 (`requirements.txt` pide `Pillow>=13.0`) y la segunda revisión no encontró ninguno.
+`tests/test_empaquetado.py` comprueba que cada versión fijada tiene huella.
+
+**Firma de código preparada, sin certificado.** Si existe `SDREVIVE_FIRMA` con la huella de un
+certificado de firma de código instalado en el almacén de Windows, `construir.ps1` firma
+`SDRevive.exe` y el instalador con `signtool /sha1 … /fd sha256` y lo verifica (`signtool verify
+/pa`); `SDREVIVE_SELLO` añade el sello de tiempo. La clave no pasa nunca por el guion ni por la
+línea de órdenes, y `.gitignore` excluye `*.pfx` y `*.p12`. Mientras no haya certificado (es de
+pago), SmartScreen mostrará «editor desconocido».
 
 **Autoprueba del ejecutable.** `empaquetado/entrada.py:_autoprueba`, con
 `SDRevive.exe --autoprueba informe.json [video]`, comprueba sin abrir ventana que el paquete
@@ -353,6 +367,28 @@ cambió, cada cosa con su prueba (`tests/test_seguridad.py`, `test_salud_tarjeta
   directorios). Encontró un OK falso que ninguna prueba veía: en un PNG, leer la fecha
   (`getexif`) carga la imagen por dentro y se traga el error, y la carga estricta de después ya
   no comprobaba nada. Ahora se decodifica primero (`recuperacion._decodificar`).
+- **La ventana no sale de su interfaz** (`web/navegacion.py`). La política de contenido no frena
+  la navegación de la página entera, así que WebView2 cancela en `NavigationStarting` (y en los
+  marcos, `FrameNavigationStarting`), antes de mandar ninguna petición, todo destino que no sea
+  el servidor local de la app (mismo esquema, equipo 127.0.0.1 y puerto), y niega toda ventana
+  nueva (`window.open`, `target=_blank`) sin abrir el navegador del sistema. También quedan
+  apagadas las descargas y las direcciones `file:`. Una navegación cancelada dispara igualmente
+  `NavigationCompleted`, y pywebview volvía a inyectar ahí su puente (las llamadas en curso
+  fallaban y el manejador de soltar quedaba registrado dos veces); se ignora esa señal cuando la
+  canceló la guarda. Lo comprueban `tests/test_navegacion.py` y la prueba con ventana real
+  `test_ventana_real_no_sale_de_la_interfaz` (con `location.href`, `window.open`, un enlace
+  `target=_blank` y `file:///C:/Windows/win.ini`, la ventana sigue en su interfaz sin recargar).
+- **Pillow 13.0.0**, por los 42 fallos conocidos de la 12.3.0 (§3.8).
+- **ffmpeg atorado** (`core/vigia.py`). Con un video muy dañado ffmpeg puede quedarse vivo sin
+  avanzar nunca. Cada proceso se vigila por su avance, no por su tiempo total: si en
+  `SIN_AVANCE_S = 120` s no cambian el cuadro, el tiempo ni los bytes que reporta (`-progress`), o
+  no entrega ni acepta datos por su tubería, se le detiene (el cálculo propio, como la IA, no
+  cuenta como atasco). Un archivo cuya comprobación se detuvo así nunca sale OK: queda PARCIAL
+  con un aviso llano. Las consultas cortas (`ffmpeg -i`) tienen un tope fijo de 120 s y filtrar
+  una foto, de 600 s. Lo comprueban las 9 pruebas de `tests/test_ffmpeg_atorado.py`, con un
+  ffmpeg falso que deja de avanzar (sin el arreglo, 7 se quedan esperando).
+- **El informe del rescate** (artículo 1, §4.6) es el único `.html` que abre el puente, y solo el
+  que escribió un rescate de esta sesión.
 
 Los cambios en «Revisar tarjeta» (copia vieja, sello, zonas sin leer, cambio de tarjeta a mitad
 de la prueba) están en el artículo 9.
@@ -364,16 +400,21 @@ de la prueba) están en el artículo 9.
 | Lanzador con avisos de fallo | `app.py:main`, `_avisar_fallo`, `_caja_mensaje` | 64 |
 | Contrato | `recuperador/core/tipos.py` (`ResultadoArchivo`, `Cancelador`, `ruta_unica`) | 81 |
 | Seguridad de rutas y programas | `recuperador/core/seguridad.py:motivo_salida_insegura`, `programa_de_windows`, `ruta_ffmpeg`, `SOLO_LOCAL` | 113 |
-| Trabajos sin ventana | `recuperador/servicio/trabajos.py:trabajo_recuperar`, `trabajo_reparar`, `trabajo_convertir`, `trabajo_mejorar`, `trabajo_diagnosticar`, `_acepta`, `_motor` | 363 |
+| Trabajos sin ventana | `recuperador/servicio/trabajos.py:trabajo_recuperar`, `trabajo_reparar`, `trabajo_convertir`, `trabajo_mejorar`, `trabajo_diagnosticar`, `_acepta`, `_motor` | 497 |
 | Utilidades (resumen, estimador, mensajes llanos) | `recuperador/servicio/utiles.py:resumen`, `Estimador`, `mensaje_llano` | 309 |
 | Suspensión | `recuperador/servicio/energia.py:sin_suspender` | 34 |
-| Puente | `recuperador/web/puente.py:Api`, `ContextoWeb`, `resultado_a_json`, `es_administrador` | 346 |
-| Ventana | `recuperador/web/app.py:crear`, `_registrar_soltar`, `_barra_oscura` | 89 |
+| Puente | `recuperador/web/puente.py:Api`, `ContextoWeb`, `resultado_a_json`, `es_administrador` | 450 |
+| Ventana | `recuperador/web/app.py:crear`, `_registrar_soltar`, `_barra_oscura` | 107 |
 | Avisos | `recuperador/web/aviso_windows.py:al_terminar`, `notificar`, `parpadear` | 119 |
-| Tipos del puente y API simulada | `interfaz/src/api.ts:Evento`, `Api`, `api`, `simulada` | 170 |
-| Ganchos de trabajo y de soltar | `interfaz/src/componentes.tsx:useTrabajo`, `useSoltar`, `TiraAvance` | 240 |
+| Tipos del puente y API simulada | `interfaz/src/api.ts:Evento`, `Api`, `api`, `simulada` | 255 |
+| Ganchos de trabajo y de soltar | `interfaz/src/componentes.tsx:useTrabajo`, `useSoltar`, `TiraAvance` | 341 |
 | Ejecutable | `empaquetado/entrada.py:main`, `_autoprueba`; `Recuperador.spec`; `version.txt` | 63 |
 | Instalador | `empaquetado/instalador.iss` | 57 |
+| Ventana sin salir de su interfaz | `recuperador/web/navegacion.py:navegacion_permitida`, `proteger` | 162 |
+| Vigía de ffmpeg | `recuperador/core/vigia.py` | 117 |
+| Repetidos y fechas | `recuperador/core/organizar.py:buscar_repetidos`, `organizar` | 262 |
+| Informe del rescate | `recuperador/servicio/informe.py:escribir_informe` | 101 |
+| Construcción en un paso y firma | `empaquetado/construir.ps1`; `requirements-bloqueado.txt` | 94 |
 | Icono | `empaquetado/hacer_icono.py:dibujar` (versiones simplificadas para 16-24 px) | 53 |
 
 Como referencia de tamaño, los motores de `recuperador/core/` suman unas 10 400 líneas no vacías

@@ -27,6 +27,8 @@ from concurrent import futures as _futuros
 from dataclasses import dataclass, replace
 from typing import Callable, Iterable, Optional
 
+from . import vigia
+
 # --------------------------------------------------------------------------
 # bits
 # --------------------------------------------------------------------------
@@ -782,12 +784,15 @@ def _saltos(ffmpeg: str, a: Ajustes, nals: list[bytes], claves: list[int], plano
     escritor = threading.Thread(target=_alimentar, args=(proc, _flujo(replace(a, ancho=0, alto=0), nals)),
                                 daemon=True)
     escritor.start()
+    vigilante = vigia.Vigia(solo_en_espera=True)
+    vigia.vigilar(vigilante, proc)
     difs: list[float] = []
     saturada = 0.0
     previo = None
     try:
         while True:
-            datos = proc.stdout.read(w * h)
+            with vigilante.esperando():
+                datos = proc.stdout.read(w * h)
             if len(datos) < w * h:
                 break
             img = Image.frombytes("L", (w, h), datos)
@@ -800,7 +805,7 @@ def _saltos(ffmpeg: str, a: Ajustes, nals: list[bytes], claves: list[int], plano
         proc.stdout.close()
         proc.wait()
         escritor.join(timeout=5)
-    if saturada > 0.02:
+    if vigilante.atorado or saturada > 0.02:     # atorado: sin nota (no se pudo ver entero)
         return None
     razones = []
     for j in claves:                       # j = numero de cuadro del cuadro clave

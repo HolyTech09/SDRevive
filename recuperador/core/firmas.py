@@ -9,6 +9,7 @@ y cortes `datos[a:b]` (por ejemplo sistema_archivos.VistaCadena).
 """
 from __future__ import annotations
 
+import math
 import re
 import struct
 from dataclasses import dataclass
@@ -872,6 +873,7 @@ def _tam_ts(d, ini: int, lim: int, paquete: int, desfase: int) -> Optional[Medid
             break
     if not con_pat:
         return None
+    pat_cc: list[int] = []          # contador de continuidad de la ultima PAT vista
     while pos < lim:
         blk = d[pos: min(pos + por_vuelta, lim)]
         n = len(blk) // paquete
@@ -879,12 +881,78 @@ def _tam_ts(d, ini: int, lim: int, paquete: int, desfase: int) -> Optional[Medid
             break
         marcas = bytes(blk[desfase: n * paquete: paquete])
         buenos = len(marcas) - len(marcas.lstrip(b"G"))
+        corte = _otro_clip(d, ini, pos, blk, buenos, paquete, desfase, lim, pat_cc)
+        if corte is not None:
+            pos = corte
+            break
         pos += buenos * paquete
         if buenos < n:
             break
     if (pos - ini) // paquete < 256:
         return None
     return Medida(pos - ini, True)
+
+
+# PID con los 5 bits altos a cero (PAT, SDT...): 0; el resto, 1
+_PID_BAJO = bytes(0 if x & 0x1F == 0 else 1 for x in range(256))
+
+
+def _otro_clip(d, ini: int, pos: int, blk: bytes, buenos: int, paquete: int, desfase: int,
+               lim: int, pat_cc: list[int]) -> Optional[int]:
+    """Donde empieza, dentro de los `buenos` paquetes de `blk`, OTRA grabacion pegada a esta.
+
+    Si un clip acaba justo en un borde de cluster y el siguiente se grabo en el cluster de al
+    lado, los paquetes siguen sin interrupcion y se median como un solo archivo (un OK falso
+    que ademas escondia los demas clips). Cada clip lleva sus propios contadores de
+    continuidad: se busca una PAT cuyo contador salta respecto a la anterior y se confirma
+    que en ese punto, que tiene que ser un borde de sector, salta tambien otro flujo.
+    """
+    altos = bytes(blk[desfase + 1: buenos * paquete: paquete]).translate(_PID_BAJO)
+    alineado = paquete * 512 // math.gcd(paquete, 512)
+    i = altos.find(b"\x00")
+    while i >= 0:
+        h = i * paquete + desfase
+        if blk[h + 2] == 0 and blk[h + 3] & 0x10:          # PAT con datos
+            cc = blk[h + 3] & 0x0F
+            if pat_cc and cc not in (pat_cc[0], (pat_cc[0] + 1) & 0x0F):
+                p = pos + i * paquete
+                q = ini + (p - ini) // alineado * alineado
+                if q - ini >= 256 * paquete and p - q < 16 * paquete \
+                        and len(_saltan(d, ini, q, paquete, desfase, lim) | {0}) >= 2:
+                    return q
+            pat_cc[:] = [cc]
+        i = altos.find(b"\x00", i + 1)
+    return None
+
+
+def _cabecera_ts(d, x: int) -> Optional[tuple[int, int]]:
+    """(PID, contador de continuidad) del paquete con datos que empieza en `x`, o None."""
+    h = d[x: x + 6]
+    if len(h) < 4 or h[0] != 0x47 or not h[3] & 0x10:
+        return None
+    if h[3] & 0x20 and len(h) > 5 and h[4] and h[5] & 0x80:
+        return None                 # discontinuidad anunciada: el salto es legitimo
+    pid = (h[1] & 0x1F) << 8 | h[2]
+    return None if pid == 0x1FFF else (pid, h[3] & 0x0F)
+
+
+def _saltan(d, ini: int, q: int, paquete: int, desfase: int, lim: int) -> set[int]:
+    """Flujos (PID) que rompen su contador de continuidad justo en `q`."""
+    despues: dict[int, int] = {}
+    for x in range(q + desfase, min(q + 64 * paquete, lim - paquete + desfase + 1), paquete):
+        c = _cabecera_ts(d, x)
+        if c is not None and c[0] not in despues:
+            despues[c[0]] = c[1]
+    antes: dict[int, int] = {}
+    x = q - paquete + desfase
+    tope = max(ini + desfase, q - 32768 * paquete + desfase)     # (los nulos del final no cuentan)
+    while x >= tope and len(antes) < len(despues):
+        c = _cabecera_ts(d, x)
+        if c is not None and c[0] in despues and c[0] not in antes:
+            antes[c[0]] = c[1]
+        x -= paquete
+    return {pid for pid, cc in despues.items()
+            if pid in antes and cc not in (antes[pid], (antes[pid] + 1) & 0x0F)}
 
 
 def tam_mts(d, ini: int, lim: int) -> Optional[Medida]:

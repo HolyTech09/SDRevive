@@ -295,6 +295,50 @@ $$e(f) = \begin{cases}
   (`reparar_video._volcar_avi`, que no copia la fecha del donante: va fuera de `hdrl`) y se
   mide cuadro a cuadro; si no da ni un cuadro sano no se entrega. Sale **siempre PARCIAL**
   (la cabecera es prestada) y el detalle nombra al donante.
+- **Video AVCHD y MPEG-TS** (`firmas._otro_clip`, `recuperacion._flujo_cortado`). Un flujo TS
+  (paquetes de 188 bytes, o de 192 en los .MTS de las cámaras AVCHD) no dice cuánto mide: se da
+  por acabado donde dejan de verse paquetes. Eso falla de dos maneras, y las dos se midieron
+  (`experimentos/avchd`, E6: 97 clips sintéticos en 14 escenarios, cada OK comparado cuadro a
+  cuadro con el original). Si un clip acaba justo en un borde de cluster y el siguiente se grabó
+  al lado, los paquetes no se interrumpen: antes salía un solo archivo «completo» con los tres
+  clips dentro y los otros dos no aparecían. Ahora se corta donde salta el contador de
+  continuidad de la PAT y de otro flujo, en borde de sector. Y si el clip queda cortado justo
+  entre dos paquetes, el principio se reproduce sin un fallo (pasa en 2 de 60 bordes de sector
+  en MTS y 2 de 58 en TS; 0 de 15 en bordes de cluster de 32 KB): ahora no sale OK si después
+  empieza una zona ilegible o si el índice de la tarjeta, aunque la entrada esté borrada, dice
+  que el archivo era más largo; con la cadena viva se sigue la cadena y sale entero. De 23 OK
+  falsos y 8 clips perdidos se pasó a 0 perdidos y 3 OK falsos, todos en el único caso sin
+  información: sin índice y sin zona ilegible, un clip cortado limpio no se distingue de uno
+  entero. Bajar a PARCIAL todo lo que acaba en borde de cluster no sirve: con clusters de 4 KB, la
+  mitad de los AVCHD sanos acaban así. Lo comprueban las 9 pruebas de `tests/test_mts.py`.
+
+### 4.6 Al terminar: repetidos, fechas e informe
+
+Cuando el rescate termina bien, y solo con lo que SDRevive acaba de escribir en la carpeta de
+salida (`core/organizar.py`, `servicio/informe.py`), hay tres pasos que la persona puede apagar
+en «Al terminar»:
+
+- **Apartar repetidos.** Solo se aparta lo que es seguro que sobra: un archivo idéntico byte a
+  byte a otro (primero por tamaño, luego por SHA-256), o un PARCIAL cuyo contenido entero es el
+  principio de un OK del mismo tipo (la misma foto, cortada). Hacen falta al menos 64 KiB para
+  afirmarlo. Se queda el OK y, a igualdad, el primero. Las fotos solo **parecidas** no se tocan:
+  dos fotos de una ráfaga se parecen mucho y son distintas, y apartar una sería perderla. Nada se
+  borra; los repetidos van a la carpeta `repetidos` y su detalle dice de cuál son copia.
+- **Ordenar por fecha** en `AAAA/MM-mes`. La fecha es la de la cámara: EXIF en fotos y
+  `creation_time` en video (leído con el ffmpeg propio, solo archivos locales); si no hay, la que
+  lleva el nombre que puso el rescate (`AAAA-MM-DD_HHMMSS`). Fechas antes de 1990 o después del
+  año próximo se toman por reloj sin poner y van a `sin fecha`. Una foto y sus archivos de ayuda
+  (vista previa, versión arreglada) comparten `origen` y van juntos. Nada se pisa (`ruta_unica`)
+  y cada movimiento se avisa a la interfaz en cuanto ocurre (`{"movido": [antes, después]}`).
+- **Informe** `informe_rescate.html`: cuántos archivos salieron completos, parciales o sin
+  remedio, las notas del trabajo y la lista con enlaces relativos y miniaturas. Es una página
+  suelta, sin scripts ni nada de fuera (política `default-src 'none'`), con todo el texto
+  escapado porque los nombres vienen de la tarjeta. El puente solo abre ese archivo si lo
+  escribió un rescate de esta sesión.
+
+Lo comprueban las 12 pruebas de `tests/test_organizar.py` (una foto de ráfaga con un píxel
+distinto no se aparta; un trozo de menos de 64 KiB tampoco; nada se pisa ni se pierde; un nombre
+con `<script>` sale escapado).
 
 ## 5. Implementación
 
@@ -312,6 +356,8 @@ $$e(f) = \begin{cases}
 | Orquestación | `core/recuperacion.py:recuperar`, `_zonas`, `_buscar`, `_tam_contiguo`, `_procesar`, `_validar` |
 | AVI sin cabecera | `core/avi_sin_cabecera.py:leer_donante`, `buscar`, `escribir`; `core/recuperacion.py:_sin_cabecera` |
 | Trabajo completo (copia → recuperación, reanudación, notas al usuario) | `servicio/trabajos.py:trabajo_recuperar`, `_copia_a_medias` |
+| Repetidos y fechas | `core/organizar.py:buscar_repetidos`, `fecha_de`, `organizar` |
+| Informe del rescate | `servicio/informe.py:escribir_informe` |
 
 Invariantes de seguridad del código: el origen se abre siempre en `'rb'` (`_abrir_origen`) y la
 imagen con `mmap.ACCESS_READ`. Las salidas se crean con `'xb'`. El disco del sistema se rechaza

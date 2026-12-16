@@ -29,6 +29,7 @@ from .seguridad import SOLO_LOCAL
 from . import agudos
 from . import reparar_video as rv
 from . import seguridad
+from . import vigia
 from .tipos import FALLO, OK, PARCIAL, Cancelador, ProgresoCb, ResultadoArchivo, sin_progreso
 
 RESOLUCIONES = {"igual": 0, "1080p": 1080, "4K": 2160}
@@ -102,7 +103,7 @@ def _examinar(ruta: Path, cancel: Optional[Cancelador]) -> Optional[_Video]:
     campos = ""
     try:
         r = subprocess.run([rv._ffmpeg(), "-hide_banner", "-nostdin", *SOLO_LOCAL, "-i", str(ruta)], stdin=subprocess.DEVNULL,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=_banderas(), timeout=120)
+                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=_banderas(), timeout=vigia.tope_sondeo())
         linea = re.search(r"Video: .*", r.stderr.decode("utf-8", "replace"))
         linea = linea.group(0) if linea else ""
         m = re.search(r"SAR (\d+):(\d+)", linea)

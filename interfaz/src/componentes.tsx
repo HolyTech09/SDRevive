@@ -262,8 +262,9 @@ export function restante(t: Trabajo): string {
   return `faltan unos ${tiempoLlano(falta)}`;
 }
 
-export function TiraAvance({ t, cancelar, abrirCarpeta, reposo, reintentar }:
-  { t: Trabajo | null; cancelar: () => void; abrirCarpeta?: () => void; reposo: ReactNode; reintentar?: () => void }) {
+export function TiraAvance({ t, cancelar, abrirCarpeta, abrirInforme, reposo, reintentar }:
+  { t: Trabajo | null; cancelar: () => void; abrirCarpeta?: () => void; abrirInforme?: () => void; reposo: ReactNode;
+    reintentar?: () => void }) {
   if (!t) return <div className="avance"><span className="texto tenue" aria-live="polite">{reposo}</span><span /></div>;
   const pct = Math.round(t.fraccion * 100);
   const f = t.final;
@@ -279,6 +280,7 @@ export function TiraAvance({ t, cancelar, abrirCarpeta, reposo, reintentar }:
         {!f && <>{pct} % · {duracion(t.segundos)}{restante(t) && ` · ${restante(t)}`}
           <button className="boton chico peligro" style={{ marginLeft: 12 }} onClick={cancelar}>Cancelar</button></>}
         {f && f.tipo !== "fin" && reintentar && <button className="boton chico" onClick={reintentar}>Intentar de nuevo</button>}
+        {f && abrirInforme && <button className="boton chico" onClick={abrirInforme}>Ver informe</button>}
         {f && abrirCarpeta && <button className="boton chico" onClick={abrirCarpeta}>Abrir carpeta</button>}
       </span>
       <div className="barra-larga" role="progressbar" aria-label="Avance" aria-valuemin={0} aria-valuemax={100}

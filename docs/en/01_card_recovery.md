@@ -313,6 +313,51 @@ $$e(f) = \begin{cases}
   donor's date: it sits outside `hdrl`) and is measured frame by frame; if not a single frame is
   sound, it is not delivered. It **always comes out PARCIAL** (the header is borrowed) and the
   detail names the donor.
+- **AVCHD and MPEG-TS video** (`firmas._otro_clip`, `recuperacion._flujo_cortado`). A TS stream
+  (188-byte packets, or 192 in the .MTS files of AVCHD cameras) does not say how long it is: it is
+  taken as finished where packets stop appearing. That fails in two ways, and both were measured
+  (`experimentos/avchd`, E6: 97 synthetic clips in 14 scenarios, each OK compared frame by frame
+  with the original). If a clip ends exactly on a cluster boundary and the next one was recorded
+  right after it, the packets do not break: one "complete" file used to come out with all three
+  clips inside, and the other two did not appear. Now it cuts where the continuity counter of the
+  PAT and of another stream jumps, on a sector boundary. And if the clip is cut exactly between
+  two packets, its start plays without a single error (this happens at 2 of 60 sector boundaries
+  in MTS and 2 of 58 in TS; 0 of 15 at 32 KB cluster boundaries): now it does not come out OK if
+  an unreadable zone starts right after it, or if the card's index, even with the entry deleted,
+  says the file was longer; with a live chain the chain is followed and it comes out whole. It
+  went from 23 false OKs and 8 lost clips to 0 lost and 3 false OKs, all in the one case with no
+  information: with no index and no unreadable zone, a cleanly cut clip cannot be told from a
+  whole one. Lowering everything that ends on a cluster boundary to PARCIAL does not work: with
+  4 KB clusters, half of healthy AVCHD files end that way. The 9 tests in `tests/test_mts.py`
+  check it.
+
+### 4.6 At the end: duplicates, dates and report
+
+When the rescue ends well, and only with what SDRevive has just written to the output folder
+(`core/organizar.py`, `servicio/informe.py`), three steps run that the user can switch off under
+«Al terminar» (At the end):
+
+- **Set duplicates aside.** Only what is certainly redundant is moved: a file identical byte for
+  byte to another (first by size, then by SHA-256), or a PARCIAL whose whole content is the start
+  of an OK file of the same type (the same photo, cut short). At least 64 KiB are needed to claim
+  that. The OK one stays and, if tied, the first one. Photos that are only **similar** are left
+  alone: two burst shots look very much alike and are different, and setting one aside would
+  lose it. Nothing is deleted; duplicates go to the `repetidos` folder and their detail says what
+  they duplicate.
+- **Sort by date** into `YYYY/MM-month` (Spanish month names). The date is the camera's: EXIF in
+  photos and `creation_time` in video (read with the bundled ffmpeg, local files only); failing
+  that, the one in the name the rescue gave (`YYYY-MM-DD_HHMMSS`). Dates before 1990 or after next
+  year are taken as an unset clock and go to `sin fecha` (no date). A photo and its helper files
+  (preview, fixed version) share `origen` and move together. Nothing is overwritten
+  (`ruta_unica`) and each move is reported to the UI as it happens (`{"movido": [before, after]}`).
+- **Report** `informe_rescate.html`: how many files came out complete, partial or beyond repair,
+  the job notes, and the list with relative links and thumbnails. It is a standalone page with no
+  scripts and nothing external (policy `default-src 'none'`), with all text escaped because the
+  names come from the card. The bridge only opens that file if a rescue in this session wrote it.
+
+The 12 tests in `tests/test_organizar.py` check it (a burst photo with one different pixel is not
+set aside; neither is a piece under 64 KiB; nothing is overwritten or lost; a name with
+`<script>` comes out escaped).
 
 ## 5. Implementation
 
@@ -330,6 +375,8 @@ $$e(f) = \begin{cases}
 | Orchestration | `core/recuperacion.py:recuperar`, `_zonas`, `_buscar`, `_tam_contiguo`, `_procesar`, `_validar` |
 | AVI without a header | `core/avi_sin_cabecera.py:leer_donante`, `buscar`, `escribir`; `core/recuperacion.py:_sin_cabecera` |
 | Complete job (copy → recovery, resumption, notes to the user) | `servicio/trabajos.py:trabajo_recuperar`, `_copia_a_medias` |
+| Duplicates and dates | `core/organizar.py:buscar_repetidos`, `fecha_de`, `organizar` |
+| Rescue report | `servicio/informe.py:escribir_informe` |
 
 Safety invariants of the code: the source is always opened in `'rb'` (`_abrir_origen`) and the
 image with `mmap.ACCESS_READ`. Outputs are created with `'xb'`. The system disk is rejected

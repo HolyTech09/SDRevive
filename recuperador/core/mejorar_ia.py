@@ -17,6 +17,7 @@ from typing import Optional
 
 from .seguridad import SOLO_LOCAL
 from . import reparar_video as rv
+from . import vigia
 from .tipos import Cancelado, Cancelador, ProgresoCb
 
 MODELO = Path(__file__).resolve().parents[2] / "modelos" / "realesr-general-x4v3.onnx"
@@ -199,13 +200,20 @@ def mejorar(ruta: Path, salida: Path, v, op, destino: tuple[int, int], filtros_p
 
         hilo = threading.Thread(target=leer_errores, daemon=True)
         hilo.start()
+        # si ffmpeg se atora (deja de dar o de aceptar cuadros) se matan los dos; el tiempo
+        # que tarda la IA no cuenta
+        vigilante = vigia.Vigia(solo_en_espera=True)
+        vigia.vigilar(vigilante, dec, enc)
         n = ancho * alto * 3
 
         def entrada():
             while True:
                 if cancel is not None and cancel.cancelado:
                     raise Cancelado()
-                datos = dec.stdout.read(n)
+                with vigilante.esperando():
+                    datos = dec.stdout.read(n)
+                if vigilante.atorado:
+                    raise vigia.ProcesoAtorado()
                 if len(datos) < n:
                     return
                 yield datos
@@ -231,13 +239,19 @@ def mejorar(ruta: Path, salida: Path, v, op, destino: tuple[int, int], filtros_p
         hechos = 0
         for grande in (por_tramos() if de_video else por_cuadro()):
             try:
-                enc.stdin.write(grande)
+                with vigilante.esperando():
+                    enc.stdin.write(grande)
             except OSError:
+                if vigilante.atorado:
+                    raise vigia.ProcesoAtorado() from None
                 break                                   # el codificador se detuvo: se vera al validar
             hechos += 1
             progreso(min(1.0, hechos / total), f"{rotulo}: cuadro {hechos:,} de unos {total:,}")
         enc.stdin.close()
-        enc.wait()
+        with vigilante.esperando():
+            enc.wait()
+        if vigilante.atorado:
+            raise vigia.ProcesoAtorado()
         hilo.join(timeout=5)
         dec.wait(timeout=30)
     except BaseException:

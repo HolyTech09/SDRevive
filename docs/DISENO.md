@@ -271,7 +271,7 @@ bajo «Mostrar otros discos»; el de Windows, desactivado), abre las fotos con u
 estados igual en todas partes («Completo», «A medias», «No se pudo»), con «Intentar repararla…» en las
 que quedaron a medias. Mientras hay un trabajo, sus ajustes quedan bloqueados, y cerrar la ventana
 pregunta antes de detenerlo (`app.al_cerrar`). Al terminar o fallar, la tira de avance muestra el texto
-completo, con «Intentar de nuevo». «Revisar tarjeta» separa en rojo lo que borra todo, propone sola la
+completo, con «Intentar de nuevo». Tras un rescate, el grupo «Al terminar» del inspector (dos interruptores, encendidos por defecto) aparta repetidos y ordena por fecha, y la tira suma «Ver informe». «Revisar tarjeta» separa en rojo lo que borra todo, propone sola la
 copia que dejó el rescate (`Api.copia_sugerida`) y confirma con botones explícitos («Sí, borrar todo en
 …»). La interfaz de ejemplo (`api.ts`, datos falsos) solo existe al desarrollar en el navegador: la app
 compilada espera a la ventana el tiempo que haga falta y nunca muestra fotos de ejemplo como reales.

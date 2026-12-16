@@ -38,6 +38,7 @@ from typing import Optional
 
 from .seguridad import SOLO_LOCAL
 from . import seguridad
+from . import vigia
 from .tipos import (FALLO, OK, PARCIAL, Cancelado, Cancelador, Diagnostico,
                     ProgresoCb, ResultadoArchivo, ruta_unica, sin_progreso)
 
@@ -125,6 +126,7 @@ class _Corrida:
     errores: list[str]
     cuadros: int = 0
     tiempo: float = 0.0
+    atorado: bool = False         # ffmpeg dejo de avanzar y se le detuvo (vigia.SIN_AVANCE_S)
 
 
 def _cerrar_tuberias(proc) -> None:
@@ -148,8 +150,13 @@ def _ejecutar(args: list[str], *, duracion: Optional[float] = None,
     `al_error(linea, segundos)` recibe TODAS las quejas de ffmpeg (la lista
     `errores` se queda en las 400 primeras) junto con el punto del video por el
     que iba en ese momento.
+
+    Si ffmpeg deja de avanzar (cuadro, tiempo y bytes quietos) durante
+    vigia.SIN_AVANCE_S segundos, se le mata: la corrida vuelve con `atorado` y con
+    vigia.AVISO_ATORADO entre los errores, para que nadie la de por buena.
     """
     _comprobar(cancel)
+    vigilante = vigia.Vigia()
     orden = [_ffmpeg(), "-hide_banner", "-nostdin", "-n", "-progress", "pipe:1", "-nostats", *args]
     banderas = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     proc = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -180,6 +187,10 @@ def _ejecutar(args: list[str], *, duracion: Optional[float] = None,
         while True:
             if cancel is not None and cancel.cancelado:
                 raise Cancelado()
+            if vigilante.vencido():
+                corrida.atorado = True
+                proc.kill()
+                break
             try:
                 linea = cola.get(timeout=0.1)
             except queue.Empty:
@@ -187,6 +198,8 @@ def _ejecutar(args: list[str], *, duracion: Optional[float] = None,
             if linea is None:
                 break
             clave, _, valor = linea.decode("ascii", "replace").strip().partition("=")
+            if clave in ("frame", "out_time_us", "out_time_ms", "total_size"):
+                vigilante.anotar(clave, valor)
             if clave == "frame":
                 try:
                     corrida.cuadros = int(valor)
@@ -216,6 +229,9 @@ def _ejecutar(args: list[str], *, duracion: Optional[float] = None,
         h.join(timeout=5)
     _cerrar_tuberias(proc)
     corrida.codigo = proc.returncode
+    if corrida.atorado:
+        corrida.codigo = corrida.codigo or 1
+        errores.append(vigia.AVISO_ATORADO)
     return corrida
 
 
@@ -238,7 +254,7 @@ def _info(ruta: Path, extra: Optional[list[str]] = None) -> _Info:
     banderas = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     try:
         res = subprocess.run(orden, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.PIPE, creationflags=banderas, timeout=120)
+                             stderr=subprocess.PIPE, creationflags=banderas, timeout=vigia.tope_sondeo())
     except (subprocess.TimeoutExpired, OSError):
         return _Info()
     texto = res.stderr.decode("utf-8", "replace")
@@ -1448,8 +1464,13 @@ def _suponer_audio(m, trozos: list[tuple[int, int]], tmp: Path, seg_video: Optio
         ref = _Ref("h264", [], audio="aac", frecuencia=frecuencia, canales=canales,
                    stsd_audio=_stsd_aac(frecuencia, canales), escala_audio=frecuencia)
         _escribir_mp4_audio(prueba, m, muestra, ref, cancel)
-        r = subprocess.run([_ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", *SOLO_LOCAL, "-i", str(prueba), "-map", "0:a:0",
-                            "-f", "s16le", "-ac", str(canales), "-"], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+        try:
+            r = subprocess.run([_ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", *SOLO_LOCAL, "-i", str(prueba), "-map", "0:a:0",
+                                "-f", "s16le", "-ac", str(canales), "-"], capture_output=True, timeout=vigia.tope_sondeo(),
+                               creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+        except subprocess.TimeoutExpired:
+            prueba.unlink(missing_ok=True)
+            continue                      # se atoro con esta frecuencia: no cuenta como buena
         prueba.unlink(missing_ok=True)
         errores = r.stderr.decode(errors="replace").count("\n")
         muestras = len(r.stdout) // (2 * canales)
@@ -1741,6 +1762,7 @@ class DanoVideo:
     cortado: bool = False                # el archivo acaba antes de tiempo (grabacion sin cerrar)
     tramo_largo: float = 0.0             # segundos que dura la racha mas larga de cuadros dañados seguidos
     pierde_tramo: bool = False           # lo dañado es mas que cuadros sueltos: al repararlo queda PARCIAL
+    atorado: bool = False                # ffmpeg dejo de avanzar y se le detuvo: no se reviso entero
 
 
 @dataclass
@@ -1801,6 +1823,8 @@ class _Estricto(threading.Thread):
         self.parar = threading.Event()
         self._procs: set = set()
         self._candado = threading.Lock()
+        # cada cuadro enviado o devuelto es un latido; quien espera mira si se atoro
+        self.vigia = vigia.Vigia()
 
     def detener(self) -> None:
         self.parar.set()
@@ -1862,6 +1886,7 @@ class _Estricto(threading.Thread):
                 mt = _RE_CUADRO_VISTO.search(linea)
                 if mt:
                     vistos.add(int(mt.group(1)))
+                    self.vigia.latido()
 
         lector = threading.Thread(target=leer, daemon=True)
         lector.start()
@@ -1880,6 +1905,7 @@ class _Estricto(threading.Thread):
                     if sz & 1:
                         out.write(b"\0")
                     self.hechos += 1
+                    self.vigia.latido()
             except OSError:
                 pass                      # ffmpeg cerro antes de tiempo: lo que no devolvio cuenta como no visto
             finally:
@@ -2085,6 +2111,10 @@ def _escanear_mjpeg(ruta: Path, avi: _Avi, progreso: ProgresoCb = sin_progreso,
                     progreso(0.5 * fin / total + 0.5 * estricto.hechos / candidatos, mensaje)
             while estricto.is_alive():
                 _comprobar(cancel)
+                if estricto.vigia.vencido():
+                    # ffmpeg se atoro: sin su opinion (malos = None) decide la via general,
+                    # que tiene su propia vigilancia
+                    estricto.detener()
                 estricto.join(timeout=0.1)
                 progreso(0.5 + 0.5 * estricto.hechos / candidatos, mensaje)
         finally:
@@ -2201,6 +2231,7 @@ def _medir_con_ffmpeg(ruta: Path, progreso: ProgresoCb, cancel: Optional[Cancela
     d.duracion = c.tiempo if c.tiempo > 0 else (c.cuadros / fps if fps else 0.0)
     d.sonido_danado = cuenta.sonido
     d.otros_errores = bool(cuenta.otros) or (c.codigo != 0 and not cuenta.cuadros and not cuenta.sonido)
+    d.atorado = c.atorado
     previo = None
     for t in sorted(cuenta.momentos):
         if previo is None or t - previo > 1.0:
@@ -2211,13 +2242,19 @@ def _medir_con_ffmpeg(ruta: Path, progreso: ProgresoCb, cancel: Optional[Cancela
 
 def _contar_legibles(ruta: Path, cancel: Optional[Cancelador]) -> Optional[int]:
     """Cuadros de video que un reproductor alcanza a LEER del archivo tal como esta
-    (sin decodificar: es casi instantaneo). None si no se pudo averiguar."""
-    try:
-        c = _ejecutar(["-v", "error", *SOLO_LOCAL, "-i", str(ruta), "-map", "0:v:0", "-c", "copy", "-f", "null", "-"],
-                      cancel=cancel)
-    except OSError:
+    (sin decodificar: es casi instantaneo). None si no se pudo averiguar (tambien si ffmpeg se atoro)."""
+    c = _leer_sin_decodificar(ruta, cancel)
+    if c is None or c.atorado:
         return None
     return c.cuadros if c.cuadros > 0 or c.codigo == 0 else 0
+
+
+def _leer_sin_decodificar(ruta: Path, cancel: Optional[Cancelador]) -> Optional[_Corrida]:
+    try:
+        return _ejecutar(["-v", "error", *SOLO_LOCAL, "-i", str(ruta), "-map", "0:v:0", "-c", "copy", "-f", "null", "-"],
+                         cancel=cancel)
+    except OSError:
+        return None
 
 
 def _dano_de_plan(ruta: Path, avi: _Avi, plan: _PlanAvi, cancel: Optional[Cancelador]) -> DanoVideo:
@@ -2232,15 +2269,19 @@ def _dano_de_plan(ruta: Path, avi: _Avi, plan: _PlanAvi, cancel: Optional[Cancel
     d.otros_errores = plan.sin_contar > 0
     # (un final que el recorrido no entiende solo cuenta como corte si ademas faltan cuadros)
     d.cortado = avi.truncado or (plan.cortado and total < avi.cuadros_cab)
-    legibles = _contar_legibles(ruta, cancel)
-    if legibles is not None:
+    lectura = _leer_sin_decodificar(ruta, cancel)
+    if lectura is not None and lectura.atorado:
+        d.atorado = True
+    elif lectura is not None:
+        legibles = lectura.cuadros if lectura.cuadros > 0 or lectura.codigo == 0 else 0
         d.reproducible = min(legibles, total) / avi.fps
     # sonido comprimido (MP3...): se decodifica aparte; el sonido sin comprimir no puede "romperse"
     if any(f["tipo"] == b"auds" and f.get("formato", 1) not in (1, 6, 7) for f in avi.flujos):
         cuenta = _ContadorErrores()
         try:
-            _ejecutar(["-v", "error", *SOLO_LOCAL, "-i", str(ruta), "-vn", "-map", "0:a:0?", "-f", "null", "-"],
-                      cancel=cancel, al_error=cuenta)
+            sonido = _ejecutar(["-v", "error", *SOLO_LOCAL, "-i", str(ruta), "-vn", "-map", "0:a:0?", "-f", "null", "-"],
+                               cancel=cancel, al_error=cuenta)
+            d.atorado = d.atorado or sonido.atorado
         except OSError:
             pass
         d.sonido_danado = cuenta.sonido + cuenta.cuadros + cuenta.otros
@@ -2326,6 +2367,11 @@ def _hacia(instantes: list[float]) -> str:
 def describir_dano(d: DanoVideo) -> tuple[str, str]:
     """(estado, detalle en español llano) a partir de lo medido. Nunca OK con un cuadro dañado."""
     buenos = d.cuadros_totales - d.cuadros_danados
+    if d.atorado:
+        # ffmpeg se quedo atorado y se le detuvo: lo que no se reviso no puede contar como bueno
+        if not d.legible or buenos <= 0:
+            return FALLO, vigia.AVISO_ATORADO
+        return PARCIAL, f"{vigia.AVISO_ATORADO} Se alcanzaron a revisar {_minutos(d.duracion)}."
     if not d.legible or d.cuadros_totales <= 0 or buenos <= 0:
         return FALLO, "No se puede reproducir: no se encontró ningún cuadro de video en buen estado."
     medidas = f" · {d.ancho}×{d.alto}" if d.ancho and d.alto else ""

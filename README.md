@@ -67,6 +67,10 @@ con otro lector): solo se vuelve a leer lo que faltó, no la tarjeta entera.
 Lo que va apareciendo se ve en una galería con miniaturas (también de los videos), que se
 filtra por fotos, videos o incompletos. Doble clic abre la vista grande (flechas para pasar),
 con «Abrir», «Mostrar en la carpeta» y «Mejorar…», que lo manda a la sección Mejorar.
+Al terminar, las copias idénticas quedan apartadas en la carpeta `repetidos` (no se borra nada),
+lo rescatado se ordena en carpetas por año y mes según la fecha de la cámara, y queda un
+`informe_rescate.html` con lo que salió completo, a medias o no se pudo («Ver informe»). Las dos
+primeras cosas se pueden apagar en «Al terminar».
 
 **Reparar archivos.** Arrastras fotos o videos dañados (o carpetas). Cada uno se revisa
 y se dice qué le pasa; al pulsar Reparar se guarda una copia arreglada en otra carpeta.
@@ -202,6 +206,11 @@ Solo aparecen tarjetas, memorias USB y discos externos; nunca el disco de Window
 - Documentos, música MP3 u otros tipos que no sean foto o video.
 
 ## Hacer el instalador
+
+Todo de una vez: `powershell -ExecutionPolicy Bypass -File empaquetado\construir.ps1` (con
+`-Dependencias` instala antes las versiones exactas de `requirements-bloqueado.txt`, comprobando la
+huella de cada paquete; con `-Auditar` las revisa con `pip-audit`; si defines `SDREVIVE_FIRMA` con la
+huella de tu certificado de firma de código, firma el programa y el instalador). Paso a paso:
 
 1. `npm --prefix interfaz install` (una vez) y `npm --prefix interfaz run build`: compila la
    interfaz en `recuperador/web/estatico`.

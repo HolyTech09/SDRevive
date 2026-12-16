@@ -91,7 +91,9 @@ def test_la_ventana_abre_con_el_tema_guardado(tmp_path, monkeypatch):
                 def __iadd__(self, f): return self
             class closing:
                 def __iadd__(self, f): return self
-            loaded, closing = loaded(), closing()
+            class before_show:
+                def __iadd__(self, f): return self
+            loaded, closing, before_show = loaded(), closing(), before_show()
 
     monkeypatch.setattr(webview, "create_window", lambda *a, **k: fondos.append(k["background_color"]) or _Ventana())
     app.crear()
@@ -267,6 +269,48 @@ def test_ventana_real_carga_la_interfaz():
     webview.start(gui="edgechromium", private_mode=True)
     assert (visto["secciones"], visto["api"]) == (7, True)     # Inicio y las seis secciones
     assert visto["estilos"] == "flex" and visto["bloqueos"] == "", visto
+
+
+@pytest.mark.skipif(os.environ.get("RECUPERADOR_PRUEBA_VENTANA") != "1", reason="abre una ventana en el escritorio")
+def test_ventana_real_no_sale_de_la_interfaz(monkeypatch):
+    """La página intenta irse (location.href, window.open, enlace con target=_blank): la ventana
+    sigue en la interfaz y no se abre el navegador del sistema. Se usa un dominio .invalid
+    (nunca existe): la navegación se cancela antes de cualquier petición."""
+    import webbrowser
+    import webview
+    from recuperador.web import app
+    abiertas, cargas, visto = [], [], {}
+    monkeypatch.setattr(webbrowser, "open", lambda *a, **k: abiertas.append(a) or True)
+
+    def prueba(v):
+        v.events.loaded += lambda: cargas.append(v.get_current_url())
+
+        def correr():
+            time.sleep(2)
+            cargas.clear()                  # la carga inicial también pasa por aquí
+            visto["antes"] = v.evaluate_js("location.href")
+            v.evaluate_js("document.body.dataset.marca = 'sigo'")
+            v.evaluate_js("location.href = 'https://example.invalid/'")
+            time.sleep(1.5)
+            v.evaluate_js("window.open('https://example.invalid/otra')")
+            time.sleep(1.5)
+            v.evaluate_js("var a = document.createElement('a'); a.href = 'https://example.invalid/x';"
+                          "a.target = '_blank'; document.body.appendChild(a); a.click()")
+            time.sleep(1.5)
+            v.evaluate_js("location.href = 'file:///C:/Windows/win.ini'")
+            time.sleep(1.5)
+            visto["despues"] = v.evaluate_js("location.href")
+            visto["marca"] = v.evaluate_js("document.body.dataset.marca || ''")
+            visto["secciones"] = v.evaluate_js("document.querySelectorAll('.riel > button').length")
+            v.destroy()
+        threading.Thread(target=correr, daemon=True).start()
+
+    app.crear(prueba)
+    webview.start(gui="edgechromium", private_mode=True)
+    assert visto["antes"].startswith("http://127.0.0.1:"), visto
+    assert visto["despues"] == visto["antes"] and visto["marca"] == "sigo", visto   # ni siquiera recargó
+    assert visto["secciones"] == 7 and abiertas == [], (visto, abiertas)
+    assert cargas == [], cargas             # una navegación cancelada no vuelve a «cargar» la página
 
 
 def test_app_py_abre_la_interfaz_web(monkeypatch):
@@ -507,7 +551,9 @@ def test_el_ejecutable_no_carga_la_interfaz_de_desarrollo(tmp_path, monkeypatch)
                 def __iadd__(self, f): return self
             class closing:
                 def __iadd__(self, f): return self
-            loaded, closing = loaded(), closing()
+            class before_show:
+                def __iadd__(self, f): return self
+            loaded, closing, before_show = loaded(), closing(), before_show()
 
     monkeypatch.setattr(webview, "create_window", lambda titulo, url, **k: urls.append(url) or _Ventana())
     app.crear()

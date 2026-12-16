@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type Arranque, type Disco, type Resultado } from "../api";
 import Galeria from "./Galeria";
 import {
-  Cabecera, Grupo, Icono, Segmentado, SelectorCarpeta, TiraAvance, tamLegible, useAjuste, useTrabajo,
+  Cabecera, Grupo, Icono, Interruptor, Segmentado, SelectorCarpeta, TiraAvance, tamLegible, useAjuste, useTrabajo,
 } from "../componentes";
 
 type Origen = { disco: Disco } | { imagen: string };
@@ -12,6 +12,9 @@ export default function Recuperar({ arranque, visible, ocupada }:
   const g = arranque.ajustes;
   const [filtro, setFiltro] = useAjuste<"todo" | "fotos" | "videos">("recuperar/filtro", "todo", g);
   const [salida, setSalida] = useAjuste("recuperar/salida", "", g);
+  const [repetidos, setRepetidos] = useAjuste("recuperar/repetidos", true, g);
+  const [porFecha, setPorFecha] = useAjuste("recuperar/por_fecha", true, g);
+  const [informe, setInforme] = useState<string | null>(null);
   const [discos, setDiscos] = useState<Disco[] | null>(null);
   const [origen, setOrigen] = useState<Origen | null>(null);
   const [libre, setLibre] = useState<number | null>(null);
@@ -21,6 +24,10 @@ export default function Recuperar({ arranque, visible, ocupada }:
   const [carpetaTrabajo, setCarpetaTrabajo] = useState("");   // la del trabajo lanzado (aunque luego se cambie)
   const { trabajo, activo, empezar, cancelar } = useTrabajo((e) => {
     if (e.tipo === "resultado") setHalladas((h) => [...h, e.resultado]);
+    // al terminar se apartan los repetidos y se ordena por fecha: la galería sigue a cada archivo
+    const movido = e.tipo === "elemento" ? (e.dato as { movido?: [string, string] } | null)?.movido : undefined;
+    if (movido) setHalladas((h) => h.map((r) => (r.salida === movido[0] ? { ...r, salida: movido[1] } : r)));
+    if (e.tipo === "fin") setInforme((e.valor as { informe?: string | null } | null)?.informe ?? null);
   });
   useEffect(() => ocupada(activo), [activo, ocupada]);
 
@@ -50,9 +57,10 @@ export default function Recuperar({ arranque, visible, ocupada }:
   const lanzar = async () => {
     if (!listo || esSistema) return;
     setHalladas([]);
+    setInforme(null);
     setCarpetaTrabajo(salida);
     const o = origen && "disco" in origen ? origen.disco : { imagen: (origen as { imagen: string }).imagen };
-    const e = await empezar("recuperar", { origen: o, salida, filtro });
+    const e = await empezar("recuperar", { origen: o, salida, filtro, repetidos, por_fecha: porFecha });
     if (e) setError(e);
   };
   const fotos = halladas.filter((h) => h.clase === "foto").length;
@@ -121,6 +129,12 @@ export default function Recuperar({ arranque, visible, ocupada }:
             <Segmentado etiqueta="Qué buscar" valor={filtro} cambiar={(v) => !activo && setFiltro(v)}
               opciones={[["todo", "Todo"], ["fotos", "Fotos"], ["videos", "Videos"]]} />
           </Grupo>
+          <Grupo titulo="Al terminar">
+            <Interruptor titulo="Apartar repetidos" detalle="Las copias iguales van a la carpeta «repetidos»; no se borra nada"
+              activo={repetidos} cambiar={setRepetidos} />
+            <Interruptor titulo="Ordenar por fecha" detalle="En carpetas por año y mes, según la fecha de la cámara"
+              activo={porFecha} cambiar={setPorFecha} />
+          </Grupo>
           <Grupo titulo="Guardar en" nota={libre != null && salida ? (
             <span className="mono">libre {tamLegible(libre)}{necesita ? ` · se necesitan ${tamLegible(necesita)}` : ""}</span>) : undefined}>
             <SelectorCarpeta ruta={salida} cambiar={setSalida} vacio="Elegir carpeta…" desactivado={activo} />
@@ -136,6 +150,7 @@ export default function Recuperar({ arranque, visible, ocupada }:
       <footer className="franja">
         <TiraAvance t={trabajo} cancelar={cancelar} reposo={error || "Elige la tarjeta y la carpeta, y pulsa «Empezar el rescate»."}
           reintentar={listo ? lanzar : undefined}
+          abrirInforme={informe ? async () => { (await api()).abrir(informe); } : undefined}
           abrirCarpeta={carpetaTrabajo ? async () => { (await api()).abrir(carpetaTrabajo); } : undefined} />
       </footer>
     </div>

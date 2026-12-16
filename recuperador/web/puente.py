@@ -166,6 +166,7 @@ class Api:
         self._cuenta = 0
         self._cerrojo = threading.Lock()
         self._cerrar_ya = False         # la persona confirmó cerrar aunque hubiera un trabajo
+        self._informes: set[str] = set()   # informes HTML que escribio un rescate: los unicos .html que se abren
 
     # ------------------------------------------------------------ interno (no expuesto)
     def _poner_ventana(self, ventana) -> None:
@@ -254,9 +255,11 @@ class Api:
     def abrir(self, ruta: str) -> bool:
         """Abre un resultado con su programa de Windows. Solo carpetas y fotos, videos o sonidos
         que existan en este equipo: nunca un programa, un acceso directo ni una ruta de red, por
-        mucho que lo pida la interfaz (la aplicacion corre como administrador)."""
+        mucho que lo pida la interfaz (la aplicacion corre como administrador). Ademas, el informe
+        HTML que acaba de escribir un rescate de esta sesion (y ningun otro .html)."""
         p = _ruta_local(ruta)
-        if p is None or not (p.is_dir() or (p.is_file() and _es_medio(p))):
+        informe = p is not None and p.is_file() and os.path.normcase(str(p)) in self._informes
+        if p is None or not (p.is_dir() or (p.is_file() and _es_medio(p)) or informe):
             return False
         try:
             os.startfile(str(p))          # noqa: S606 - abrir con el programa de Windows
@@ -386,7 +389,14 @@ class Api:
                 o = Disco(int(origen["numero"]), str(origen.get("nombre", "")), int(origen.get("tam", 0)),
                           list(origen.get("letras") or []), bool(origen.get("removible", True)),
                           bool(origen.get("sistema", False)))
-            return (lambda c: trabajos.trabajo_recuperar(c, o, salida, d.get("filtro", "todo"))), "recuperad"
+            def recuperar(c):
+                valor = trabajos.trabajo_recuperar(c, o, salida, d.get("filtro", "todo"),
+                                                   repetidos=d.get("repetidos") is True,
+                                                   por_fecha=d.get("por_fecha") is True, informe_html=True)
+                if valor and valor.get("informe"):
+                    self._informes.add(os.path.normcase(str(Path(valor["informe"]).resolve())))
+                return valor
+            return recuperar, "recuperad"
         if clase == "reparar":
             entradas = [(Path(e["ruta"]), e.get("tipo", "")) for e in d.get("entradas", [])]
             ref = Path(d["referencia"]) if d.get("referencia") else None

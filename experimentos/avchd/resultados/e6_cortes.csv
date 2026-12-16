@@ -1,0 +1,7 @@
+formato,alineacion,bytes_clip,puntos_probados,limpios,limpios_pct
+MTS,sector 512 B,1603584,60,2,3.3
+MTS,cluster 4 KB,1603584,60,2,3.3
+MTS,cluster 32 KB,1603584,15,0,0.0
+TS,sector 512 B,1477304,58,2,3.4
+TS,cluster 4 KB,1477304,6,0,0.0
+TS,cluster 32 KB,1477304,0,0,

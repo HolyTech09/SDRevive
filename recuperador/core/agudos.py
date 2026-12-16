@@ -28,6 +28,7 @@ import wave
 from pathlib import Path
 from typing import Optional
 
+from . import vigia
 from .tipos import Cancelador
 
 SALIDA_HZ = 48000
@@ -141,17 +142,28 @@ def preparar(entrada: list[str], filtros: Optional[str], frecuencia: int, canale
     nyq = frecuencia / 2
 
     def abrir():
-        return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                 creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+        # solo cuenta el tiempo que se espera a ffmpeg, no el de nuestro calculo
+        vigilante = vigia.Vigia(solo_en_espera=True)
+        vigia.vigilar(vigilante, proc)
+        return proc, vigilante
+
+    def leer(proc, vigilante, n: int) -> bytes:
+        with vigilante.esperando():
+            crudo = proc.stdout.read(n)
+        if vigilante.atorado:
+            raise vigia.ProcesoAtorado()   # se atoro: un sonido a medias no se entrega como bueno
+        return crudo
 
     # primera pasada (solo el sonido, es rápida): el nivel de la voz de todo el sonido, para la compuerta
     energias = [[] for _ in range(canales)]
-    proc = abrir()
+    proc, vigilante = abrir()
     try:
         while True:
             if cancel is not None:
                 cancel.comprobar()
-            crudo = proc.stdout.read(bloque * canales * 4)
+            crudo = leer(proc, vigilante, bloque * canales * 4)
             trozo = np.frombuffer(crudo[:len(crudo) // (4 * canales) * 4 * canales], np.float32).reshape(-1, canales)
             for c in range(canales):
                 if len(trozo):
@@ -166,7 +178,7 @@ def preparar(entrada: list[str], filtros: Optional[str], frecuencia: int, canale
         return False
     voces = [float(np.percentile(np.concatenate(e), _PCT_VOZ)) for e in energias]
 
-    proc = abrir()
+    proc, vigilante = abrir()
     escrito = 0
     try:
         with wave.open(str(destino), "wb") as wav:
@@ -179,7 +191,7 @@ def preparar(entrada: list[str], filtros: Optional[str], frecuencia: int, canale
             while not fin:
                 if cancel is not None:
                     cancel.comprobar()
-                crudo = proc.stdout.read(bloque * canales * 4)
+                crudo = leer(proc, vigilante, bloque * canales * 4)
                 fin = len(crudo) < bloque * canales * 4
                 nuevo = np.frombuffer(crudo[:len(crudo) // (4 * canales) * 4 * canales], np.float32)
                 previo = np.concatenate([previo, nuevo.reshape(-1, canales)])

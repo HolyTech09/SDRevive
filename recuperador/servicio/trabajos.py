@@ -117,12 +117,18 @@ def _copia_con_huecos(discos, salida: Path, origen: Disco) -> Optional[Path]:
 
 
 def trabajo_recuperar(ctx: Contexto, origen: Union[Disco, Path], salida: Path,
-                      filtro: str = "todo") -> None:
+                      filtro: str = "todo", *, repetidos: bool = False, por_fecha: bool = False,
+                      informe_html: bool = False) -> Optional[dict]:
     """Si `origen` es un Disco: copia a <salida>/imagen_disco.img y luego recupera.
     Si es una ruta: recupera directamente de ese archivo de imagen.
 
     Cada archivo se manda a la tabla en cuanto se guarda. Si el trabajo se cancela
-    o falla a medias, el resumen dice cuantos archivos quedaron ya guardados."""
+    o falla a medias, el resumen dice cuantos archivos quedaron ya guardados.
+
+    Al terminar bien (ver core/organizar): `repetidos` aparta a «repetidos» los archivos
+    repetidos, `por_fecha` ordena lo rescatado en carpetas AAAA/MM-mes e `informe_html` deja
+    informe_rescate.html. Cada archivo movido se avisa con ctx.emitir({"movido": [antes, despues]}).
+    Devuelve {"informe": ruta o None}."""
     salida = Path(salida)
     salida.mkdir(parents=True, exist_ok=True)
     recuperacion = _motor("recuperacion")
@@ -257,6 +263,31 @@ def trabajo_recuperar(ctx: Contexto, origen: Union[Disco, Path], salida: Path,
                  f"{' (' + cuales + ')' if cuales else ''} que no se "
                  f"{_plural(omitidos, 'guardó', 'guardaron')} porque elegiste buscar {que}. "
                  "Para guardarlos, repite el trabajo con «Todo».")
+
+    if repetidos or por_fecha:
+        from recuperador.core import organizar
+        ctx.cancel.comprobar()
+        hecho = organizar.organizar(
+            salida, guardados, repetidos=repetidos, por_fecha=por_fecha, cancel=ctx.cancel,
+            progreso=ctx.tramo(0.999, 1.0, ""),
+            al_mover=lambda a, b: ctx.emitir({"movido": [str(a), str(b)]}))
+        if hecho.repetidos:
+            ctx.nota(f"{hecho.repetidos} {_plural(hecho.repetidos, 'archivo repetido quedó apartado', 'archivos repetidos quedaron apartados')} "
+                     f"en la carpeta «{organizar.CARPETA_REPETIDOS}» (no se borró nada).")
+        if por_fecha and (hecho.por_fecha or hecho.sin_fecha):
+            texto = "Lo rescatado quedó ordenado en carpetas por año y mes"
+            if hecho.sin_fecha:
+                texto += (f"; {hecho.sin_fecha} {_plural(hecho.sin_fecha, 'archivo no tiene', 'archivos no tienen')} "
+                          f"fecha creíble y {_plural(hecho.sin_fecha, 'está', 'están')} en «{organizar.CARPETA_SIN_FECHA}»")
+            ctx.nota(texto + ".")
+    ruta_informe = None
+    if informe_html and guardados:
+        from . import informe
+        nombre = origen.nombre if isinstance(origen, Disco) else Path(origen).name
+        ruta_informe = informe.escribir_informe(salida, guardados, origen=nombre,
+                                                notas=list(getattr(ctx, "notas", []) or []))
+        ctx.nota(f"El informe del rescate quedó en {ruta_informe.name}.")
+    return {"informe": str(ruta_informe) if ruta_informe else None}
 
 
 def _es_video(ruta: Path, tipo: str = "") -> bool:

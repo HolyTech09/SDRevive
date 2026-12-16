@@ -28,6 +28,7 @@ from typing import Callable, Iterable, Optional
 
 from .seguridad import SOLO_LOCAL
 from . import firmas
+from . import vigia
 from .firmas import EXTENSIONES, Medida, detectar_tipo, medir
 from .sistema_archivos import EntradaDir, VistaCadena, Volumen, abrir_volumenes
 from .tipos import (CANDADO_PILLOW, FALLO, OK, PARCIAL, Cancelado, Cancelador, ProgresoCb,
@@ -770,6 +771,27 @@ def _toca_malos(malos: "_Malos", fuente, ini: int, n: int) -> bool:
     return malos.toca(ini, ini + n)
 
 
+_PAQUETE_TS = {"MTS": 192, "TS": 188}
+
+
+def _flujo_cortado(h: _Hallazgo, fuente, ini: int, n: int, indice: Optional[_Indice],
+                   malos: Optional["_Malos"]) -> bool:
+    """¿A este video MPEG-TS/AVCHD le falta el final aunque se reproduzca sin un fallo?
+
+    Un flujo TS no dice cuanto mide: se da por acabado donde dejan de verse paquetes. Si
+    justo ahi empieza una zona que no se pudo leer, o el indice de la tarjeta dice que el
+    archivo era mas largo, lo guardado es solo el principio. Cortado entre dos paquetes, el
+    decodificador no protesta: sin esto salia OK un trozo del video.
+    """
+    paquete = _PAQUETE_TS.get(h.tipo)
+    if paquete is None:
+        return False
+    if malos and _toca_malos(malos, fuente, ini + n, paquete):
+        return True
+    e = indice.por_cluster.get(h.numero) if indice is not None else None
+    return e is not None and e.tam >= n + paquete and _nombre_valido(e, h.tipo, indice.sospechosos)
+
+
 def _tramos_malos(malos: "_Malos", fuente, ini: int, n: int) -> list[tuple[int, int]]:
     """Trozos ilegibles de los `n` bytes leidos, como posiciones DENTRO del archivo."""
     if not malos or n <= 0:
@@ -1274,7 +1296,9 @@ def _procesar(m, h: _Hallazgo, tam: int, indice: Optional[_Indice], carpeta: Pat
                 if not via_cadena:
                     aviso(escrito, True)
                     avance = (lambda parte, _escrito=escrito: aviso(_escrito, True, parte))
-                estado, detalle, fecha = _validar(h.tipo, ruta, fiable and escrito == n, cancel, avance)
+                entero = fiable and escrito == n and not _flujo_cortado(h, fuente, ini, escrito,
+                                                                        indice, malos)
+                estado, detalle, fecha = _validar(h.tipo, ruta, entero, cancel, avance)
             except BaseException:
                 _borrar(ruta)
                 raise
@@ -1547,7 +1571,11 @@ def _ffmpeg() -> Optional[str]:
 
 def _probar_ffmpeg(exe: str, ruta: Path, antes: list[str], despues: list[str],
                    cancel: Cancelador, tope: float = 300.0) -> tuple[bool, str, float]:
-    """Decodifica con ffmpeg. Devuelve (se decodifico algo sin fallo, errores, segundos decodificados)."""
+    """Decodifica con ffmpeg. Devuelve (se decodifico algo sin fallo, errores, segundos decodificados).
+
+    Si ffmpeg deja de avanzar vigia.SIN_AVANCE_S segundos se le mata y vuelve
+    (False, vigia.AVISO_ATORADO, segundos vistos hasta entonces): ver `_atorado`.
+    """
     orden = [exe, "-hide_banner", "-nostdin", "-v", "error", "-nostats", "-progress", "pipe:1",
              *antes, *SOLO_LOCAL, "-i", str(ruta), *despues, "-f", "null", "-"]
     try:
@@ -1555,30 +1583,72 @@ def _probar_ffmpeg(exe: str, ruta: Path, antes: list[str], despues: list[str],
                                 stderr=subprocess.PIPE, creationflags=_NO_VENTANA)
     except OSError as e:
         return False, str(e), 0.0
+    vigilante = vigia.Vigia()
+    cuadros, tiempos = [0], [0]
+    errores: list[bytes] = []
+
+    def leer_salida() -> None:
+        for linea in proc.stdout:  # type: ignore[union-attr]
+            clave, _, valor = linea.decode("ascii", "replace").strip().partition("=")
+            if clave in ("frame", "out_time_us", "out_time_ms", "total_size"):
+                vigilante.anotar(clave, valor)
+            try:
+                if clave == "frame":
+                    cuadros.append(int(valor))
+                elif clave in ("out_time_us", "out_time_ms"):
+                    tiempos.append(int(valor))
+            except ValueError:
+                pass
+
+    def leer_errores() -> None:
+        errores.append(proc.stderr.read())  # type: ignore[union-attr]
+
+    hilos = [threading.Thread(target=leer_salida, daemon=True),
+             threading.Thread(target=leer_errores, daemon=True)]
+    for h in hilos:
+        h.start()
+
+    def cerrar() -> None:
+        for h, tubo in zip(hilos, (proc.stdout, proc.stderr)):
+            h.join(timeout=5)
+            if h.is_alive():
+                continue          # cerrar con el hilo aun leyendo bloquearia: se deja al recolector
+            try:
+                tubo.close()  # type: ignore[union-attr]
+            except OSError:
+                pass
+
     t0 = time.monotonic()
     while True:
         try:
-            salida, errores = proc.communicate(timeout=0.25)
+            proc.wait(timeout=0.25)
             break
         except subprocess.TimeoutExpired:
-            if cancel.cancelado or time.monotonic() - t0 > tope:
+            atorado = vigilante.vencido()
+            if cancel.cancelado or atorado or time.monotonic() - t0 > tope:
                 proc.kill()
-                proc.communicate()
+                proc.wait()
+                cerrar()
                 cancel.comprobar()
+                if atorado:
+                    return False, vigia.AVISO_ATORADO, max(tiempos) / 1e6
                 return False, "tiempo agotado", 0.0
-    texto = salida.decode("ascii", "replace")
-    cuadros = [int(x) for x in re.findall(r"^frame=\s*(\d+)", texto, re.M)]
-    tiempos = [int(x) for x in re.findall(r"^out_time_(?:us|ms)=\s*(\d+)", texto, re.M)]
-    avance = (max(cuadros) if cuadros else 0) > 0 or (max(tiempos) if tiempos else 0) > 0
-    return (proc.returncode == 0 and avance, errores.decode("utf-8", "replace").strip(),
-            (max(tiempos) if tiempos else 0) / 1e6)
+    cerrar()
+    avance = max(cuadros) > 0 or max(tiempos) > 0
+    return (proc.returncode == 0 and avance, b"".join(errores).decode("utf-8", "replace").strip(),
+            max(tiempos) / 1e6)
+
+
+def _atorado(errores: str) -> bool:
+    """¿Volvio _probar_ffmpeg porque ffmpeg se quedo atorado?"""
+    return errores == vigia.AVISO_ATORADO
 
 
 def _duracion_declarada(exe: str, ruta: Path) -> Optional[float]:
     """Segundos que el propio archivo dice durar (None si no lo dice)."""
     try:
         r = subprocess.run([exe, "-hide_banner", "-nostdin", *SOLO_LOCAL, "-i", str(ruta)], stdin=subprocess.DEVNULL,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=vigia.tope_sondeo(),
                            creationflags=_NO_VENTANA)
     except (OSError, subprocess.SubprocessError):
         return None
@@ -1617,6 +1687,9 @@ def _validar_video(ruta: Path, cancel: Cancelador,
         raise
     except Exception:     # noqa: BLE001 - un fallo al medir no debe tumbar la recuperacion
         return None
+    if dano.atorado:
+        # (no se prueba la via general: el mismo archivo la atoraria otra vez)
+        return PARCIAL, f"El video se guardó entero. {vigia.AVISO_ATORADO}"
     if not dano.legible:
         return None
     estado, detalle = rv.describir_dano(dano)
@@ -1643,6 +1716,8 @@ def _validar_medio(tipo: str, ruta: Path, fiable: bool, cancel: Cancelador,
         return PARCIAL, f"{que} se guardó, pero no se pudo comprobar (falta el componente de video)."
     if tipo in _FOTOS_FFMPEG:
         bien, errores, _ = _probar_ffmpeg(exe, ruta, [], [], cancel)
+        if _atorado(errores):
+            return PARCIAL, f"La foto se guardó. {vigia.AVISO_ATORADO}"
         if bien and not errores and fiable:
             return OK, "Foto completa (se pudo abrir entera)."
         if bien:
@@ -1663,6 +1738,8 @@ def _validar_medio(tipo: str, ruta: Path, fiable: bool, cancel: Cancelador,
         megas = 0.0
     declarada = _duracion_declarada(exe, ruta)
     bien, errores, visto = _probar_ffmpeg(exe, ruta, [], [], cancel, tope=max(900.0, megas * 3))
+    if _atorado(errores):
+        return PARCIAL, f"{que} se guardó entero. {vigia.AVISO_ATORADO}"
     if not bien and not visto:
         return PARCIAL, f"{que} se guardó entero, pero no se reproduce bien; prueba a repararlo."
     if not bien or errores:

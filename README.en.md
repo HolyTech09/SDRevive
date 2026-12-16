@@ -67,6 +67,10 @@ What turns up is shown in a gallery with thumbnails (videos too), which can be f
 photos, videos or incomplete. Double-clicking opens the large view (arrows to move through), with
 «Abrir» (Open), «Mostrar en la carpeta» (Show in folder) and «Mejorar…» (Enhance…), which sends
 it to the Mejorar section.
+When it finishes, identical copies are set aside in the `repetidos` folder (nothing is deleted),
+what was rescued is sorted into year and month folders by the camera's date, and an
+`informe_rescate.html` report lists what came out complete, partial or lost («Ver informe», View
+report). The first two can be switched off under «Al terminar» (At the end).
 
 **Reparar archivos (Repair files).** You drag in damaged photos or videos (or folders). Each one is
 checked and you are told what is wrong with it; when you press Reparar (Repair), a fixed copy is
@@ -206,6 +210,11 @@ Only cards, USB sticks and external drives are listed; never the Windows disk or
 - Documents, MP3 music or other types that are not photo or video.
 
 ## Building the installer
+
+All at once: `powershell -ExecutionPolicy Bypass -File empaquetado\construir.ps1` (with
+`-Dependencias` it first installs the exact versions in `requirements-bloqueado.txt`, checking each
+package's hash; with `-Auditar` it checks them with `pip-audit`; if you set `SDREVIVE_FIRMA` to your
+code-signing certificate's thumbprint, it signs the program and the installer). Step by step:
 
 1. `npm --prefix interfaz install` (once) and `npm --prefix interfaz run build`: builds the
    interface into `recuperador/web/estatico`.

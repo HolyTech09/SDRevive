@@ -10,6 +10,7 @@ import os
 import sys
 from pathlib import Path
 
+from . import navegacion
 from .puente import Api
 
 ESTATICO = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2])) / "recuperador" / "web" / "estatico" \
@@ -73,9 +74,11 @@ def crear(prueba=None):
     if not dev and not (ESTATICO / "index.html").is_file():
         raise FileNotFoundError(f"Falta la interfaz compilada en {ESTATICO}. Compílala con: npm --prefix interfaz run build")
     tema = "oscuro" if api._leer_ajustes().get("tema") == "oscuro" else "claro"
+    navegacion.aplicar_ajustes(webview)       # ni navegador del sistema, ni descargas
     ventana = webview.create_window("SDRevive", url, js_api=api, width=1360, height=860, min_size=(1100, 700),
                                     background_color=FONDO[tema], text_select=False, zoomable=True)
     api._poner_ventana(ventana)
+    navegacion.proteger(ventana)              # la ventana no sale de la interfaz ni abre otras
 
     def al_cargar() -> None:
         barra_titulo(tema == "oscuro")

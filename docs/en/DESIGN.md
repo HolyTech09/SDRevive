@@ -271,7 +271,7 @@ one disabled), opens photos with one click and names the states the same everywh
 «A medias», «No se pudo»: complete, partial, failed), with «Intentar repararla…» (try to repair it) on the
 partial ones. While a job runs its settings are locked, and closing the window asks before stopping it
 (`app.al_cerrar`). When a job ends or fails, the progress strip shows the full text, with «Intentar de
-nuevo» (try again). «Revisar tarjeta» (Check card) sets apart in red what erases everything, proposes on
+nuevo» (try again). After a rescue, the inspector's «Al terminar» (at the end) group (two switches, on by default) sets duplicates aside and sorts by date, and the strip adds «Ver informe» (view report). «Revisar tarjeta» (Check card) sets apart in red what erases everything, proposes on
 its own the copy the rescue left (`Api.copia_sugerida`) and confirms with explicit buttons («Sí, borrar
 todo en …»: yes, erase everything on …). The sample interface (`api.ts`, fake data) only exists while
 developing in the browser: the built app waits for the window as long as needed and never shows sample

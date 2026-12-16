@@ -21,6 +21,7 @@ from .seguridad import SOLO_LOCAL
 from . import mejorar as mj
 from . import reparar_video as rv
 from . import seguridad
+from . import vigia
 from .tipos import FALLO, OK, Cancelador, ProgresoCb, ResultadoArchivo, sin_progreso
 
 SIN_PERDIDA = {"PNG", "TIFF", "TIF", "BMP"}
@@ -38,8 +39,12 @@ def _abrir(ruta: Path, tmp: Path):
         im.load()
     except Exception:       # noqa: BLE001 - formatos que Pillow no abre (HEIC...): ffmpeg
         png = tmp / "entrada.png"
-        r = subprocess.run([rv._ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", *SOLO_LOCAL, "-i", str(ruta),
-                            "-frames:v", "1", str(png)], capture_output=True, creationflags=_banderas())
+        try:
+            r = subprocess.run([rv._ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", *SOLO_LOCAL, "-i", str(ruta),
+                                "-frames:v", "1", str(png)], capture_output=True, creationflags=_banderas(),
+                               timeout=vigia.tope_sondeo())
+        except subprocess.TimeoutExpired:
+            return None, None             # ffmpeg se atoro con la foto: como si no se pudiera abrir
         if r.returncode != 0 or not png.is_file():
             return None, None
         im = Image.open(png)
@@ -65,9 +70,12 @@ def _filtrar(im, filtros: str, tmp: Path):
         return im
     entrada, salida = tmp / "f_entrada.png", tmp / "f_salida.png"
     im.save(entrada)
-    r = subprocess.run([rv._ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", "-y", *SOLO_LOCAL, "-i", str(entrada),
-                        "-vf", filtros + ",format=rgb24", "-frames:v", "1", str(salida)],
-                       capture_output=True, creationflags=_banderas())
+    try:
+        r = subprocess.run([rv._ffmpeg(), "-hide_banner", "-nostdin", "-v", "error", "-y", *SOLO_LOCAL, "-i", str(entrada),
+                            "-vf", filtros + ",format=rgb24", "-frames:v", "1", str(salida)],
+                           capture_output=True, creationflags=_banderas(), timeout=vigia.TOPE_FOTO_S)
+    except subprocess.TimeoutExpired:
+        raise vigia.ProcesoAtorado() from None
     if r.returncode != 0 or not salida.is_file():
         raise RuntimeError(r.stderr.decode(errors="replace").strip()[-200:] or "ffmpeg no pudo filtrar la foto")
     out = Image.open(salida)

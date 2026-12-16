@@ -298,8 +298,22 @@ old name. The Python package is still called `recuperador`, and settings are sti
 - **Scan before delivery:** `MpCmdRun.exe -Scan -ScanType 3 -File` on the installer and
   `build/dist`.
 
-**Code signing is missing**, because the certificate costs money. SmartScreen will show "unknown
-publisher".
+**One-step build and hashed dependencies.** `empaquetado/construir.ps1` builds the UI, the
+executable, runs the self-test, builds the installer and runs the Defender scan, and ends with the
+installer's SHA-256. With `-Dependencias` it installs the exact versions in
+`requirements-bloqueado.txt` (generated with `pip-compile --generate-hashes`, 321 SHA-256 hashes):
+if a downloaded package does not match, pip refuses to install it. With `-Auditar` it checks them
+with `pip-audit`. The first check (2026-12-15) found 42 known vulnerabilities in Pillow 12.3.0, all
+fixed in 13.0.0; Pillow is exactly what opens the card's photos, so it moved to 13.0.0
+(`requirements.txt` asks for `Pillow>=13.0`) and the second check found none.
+`tests/test_empaquetado.py` checks that every pinned version has a hash.
+
+**Code signing ready, no certificate.** If `SDREVIVE_FIRMA` holds the thumbprint of a
+code-signing certificate installed in the Windows certificate store, `construir.ps1` signs
+`SDRevive.exe` and the installer with `signtool /sha1 … /fd sha256` and verifies them (`signtool
+verify /pa`); `SDREVIVE_SELLO` adds the timestamp. The key never goes through the script or the
+command line, and `.gitignore` excludes `*.pfx` and `*.p12`. Until there is a certificate (it
+costs money), SmartScreen will show "unknown publisher".
 
 **Executable self-test.** `empaquetado/entrada.py:_autoprueba`, with
 `SDRevive.exe --autoprueba informe.json [video]`, checks without opening a window that the package
@@ -360,6 +374,28 @@ the UI and no paths escaping their folder; what changed, each with its test
   directories). It found a false OK no test saw: in a PNG, reading the date (`getexif`) loads the
   image internally and swallows the error, and the strict load after it no longer checked
   anything. Now it decodes first (`recuperacion._decodificar`).
+- **The window does not leave its UI** (`web/navegacion.py`). The content policy does not stop
+  whole-page navigation, so WebView2 cancels in `NavigationStarting` (and for frames,
+  `FrameNavigationStarting`), before any request is sent, every destination that is not the app's
+  local server (same scheme, host 127.0.0.1 and port), and denies every new window
+  (`window.open`, `target=_blank`) without opening the system browser. Downloads and `file:`
+  addresses are switched off too. A cancelled navigation still fires `NavigationCompleted`, and
+  pywebview re-injected its bridge there (calls in flight failed and the drop handler was
+  registered twice); that signal is ignored when the guard cancelled it. `tests/test_navegacion.py`
+  and the real-window test `test_ventana_real_no_sale_de_la_interfaz` check it (with
+  `location.href`, `window.open`, a `target=_blank` link and `file:///C:/Windows/win.ini`, the
+  window stays on its UI without reloading).
+- **Pillow 13.0.0**, because of the 42 known vulnerabilities in 12.3.0 (§3.8).
+- **Stuck ffmpeg** (`core/vigia.py`). With a badly damaged video, ffmpeg can stay alive without
+  ever making progress. Each process is watched by its progress, not its total time: if in
+  `SIN_AVANCE_S = 120` s the frame, time and bytes it reports (`-progress`) do not change, or it
+  neither delivers nor accepts data through its pipe, it is stopped (the app's own computation,
+  such as AI, does not count as stalling). A file whose check was stopped this way never comes
+  out OK: it stays PARCIAL with a plain warning. Short queries (`ffmpeg -i`) have a fixed 120 s
+  cap, and filtering a photo 600 s. The 9 tests in `tests/test_ffmpeg_atorado.py` check it, with
+  a fake ffmpeg that stops making progress (without the fix, 7 of them hang).
+- **The rescue report** (article 1, §4.6) is the only `.html` the bridge opens, and only the one a
+  rescue in this session wrote.
 
 The changes to «Revisar tarjeta» (old copy, seal, unread zones, card swapped during the test) are
 in article 9.
@@ -371,16 +407,21 @@ in article 9.
 | Launcher with failure messages | `app.py:main`, `_avisar_fallo`, `_caja_mensaje` | 64 |
 | Contract | `recuperador/core/tipos.py` (`ResultadoArchivo`, `Cancelador`, `ruta_unica`) | 81 |
 | Path and program safety | `recuperador/core/seguridad.py:motivo_salida_insegura`, `programa_de_windows`, `ruta_ffmpeg`, `SOLO_LOCAL` | 113 |
-| Windowless jobs | `recuperador/servicio/trabajos.py:trabajo_recuperar`, `trabajo_reparar`, `trabajo_convertir`, `trabajo_mejorar`, `trabajo_diagnosticar`, `_acepta`, `_motor` | 363 |
+| Windowless jobs | `recuperador/servicio/trabajos.py:trabajo_recuperar`, `trabajo_reparar`, `trabajo_convertir`, `trabajo_mejorar`, `trabajo_diagnosticar`, `_acepta`, `_motor` | 497 |
 | Utilities (summary, estimator, plain messages) | `recuperador/servicio/utiles.py:resumen`, `Estimador`, `mensaje_llano` | 309 |
 | Sleep prevention | `recuperador/servicio/energia.py:sin_suspender` | 34 |
-| Bridge | `recuperador/web/puente.py:Api`, `ContextoWeb`, `resultado_a_json`, `es_administrador` | 346 |
-| Window | `recuperador/web/app.py:crear`, `_registrar_soltar`, `_barra_oscura` | 89 |
+| Bridge | `recuperador/web/puente.py:Api`, `ContextoWeb`, `resultado_a_json`, `es_administrador` | 450 |
+| Window | `recuperador/web/app.py:crear`, `_registrar_soltar`, `_barra_oscura` | 107 |
 | Notifications | `recuperador/web/aviso_windows.py:al_terminar`, `notificar`, `parpadear` | 119 |
-| Bridge types and mock API | `interfaz/src/api.ts:Evento`, `Api`, `api`, `simulada` | 170 |
-| Job and drop hooks | `interfaz/src/componentes.tsx:useTrabajo`, `useSoltar`, `TiraAvance` | 240 |
+| Bridge types and mock API | `interfaz/src/api.ts:Evento`, `Api`, `api`, `simulada` | 255 |
+| Job and drop hooks | `interfaz/src/componentes.tsx:useTrabajo`, `useSoltar`, `TiraAvance` | 341 |
 | Executable | `empaquetado/entrada.py:main`, `_autoprueba`; `Recuperador.spec`; `version.txt` | 63 |
 | Installer | `empaquetado/instalador.iss` | 57 |
+| Window that cannot leave its UI | `recuperador/web/navegacion.py:navegacion_permitida`, `proteger` | 162 |
+| ffmpeg watchdog | `recuperador/core/vigia.py` | 117 |
+| Duplicates and dates | `recuperador/core/organizar.py:buscar_repetidos`, `organizar` | 262 |
+| Rescue report | `recuperador/servicio/informe.py:escribir_informe` | 101 |
+| One-step build and signing | `empaquetado/construir.ps1`; `requirements-bloqueado.txt` | 94 |
 | Icon | `empaquetado/hacer_icono.py:dibujar` (simplified versions for 16-24 px) | 53 |
 
 For scale, the engines in `recuperador/core/` add up to about 10 400 non-empty lines

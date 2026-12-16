@@ -204,7 +204,15 @@ function simulada(): Api {
               tam: video ? 48_000_000 : 2_400_000, tam_legible: video ? "45.8 MB" : "2.3 MB",
               miniatura: video ? null : `muestra/f${String((k % 12) + 1).padStart(2, "0")}.jpg` } });
           }
-          if (vivos.has(id)) emitir({ trabajo: id, tipo: "fin", resumen: "14 fotos y 2 videos rescatados; 1 parcial", notas: [], segundos: 7, valor: null });
+          if (vivos.has(id) && datos.por_fecha) {
+            for (let k = 0; k < piezas; k++) {
+              const num = String(k + 1).padStart(6, "0"), ext = k === 5 || k === 11 ? "AVI" : "JPG";
+              emitir({ trabajo: id, tipo: "elemento", dato: { movido: [`D:\\Rescate\\REC_${num}.${ext}`, `D:\\Rescate\\2019\\07-julio\\REC_${num}.${ext}`] } });
+            }
+          }
+          if (vivos.has(id)) emitir({ trabajo: id, tipo: "fin", resumen: "14 fotos y 2 videos rescatados; 1 parcial",
+            notas: datos.por_fecha ? ["Lo rescatado quedó ordenado en carpetas por año y mes.", "El informe del rescate quedó en informe_rescate.html."] : [],
+            segundos: 7, valor: { informe: "D:\\Rescate\\informe_rescate.html" } });
           else emitir({ trabajo: id, tipo: "cancelado", resumen: "", notas: [] });
           vivos.delete(id);
         })();

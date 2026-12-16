@@ -139,7 +139,8 @@ def test_recuperar_tarjeta_con_indice_corrupto(tmp_path):
     assert "2026-11-08_100534.JPG" in {r["ruta"].name for r in res}   # nombre sacado de la fecha
     assert fin["resumen"].startswith("4 fotos y 1 video recuperados"), fin["resumen"]
     assert md5(imagen) == antes                                # la tarjeta no se toco
-    assert sorted(x.name for x in salida.iterdir()) == sorted(r["ruta"].name for r in res)
+    # ademas de lo rescatado, solo el informe del rescate
+    assert sorted(x.name for x in salida.iterdir()) == sorted([r["ruta"].name for r in res] + ["informe_rescate.html"])
 
     # solo fotos: el video se salta entero y no aparecen fotos falsas de dentro del video
     fin2 = api.correr("recuperar", {"origen": {"imagen": str(imagen)}, "salida": str(tmp_path / "solo_fotos"),
